@@ -6,8 +6,12 @@ import { checkPluginUpdates, downloadPluginUpdate, getPluginHost, PluginInstallE
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+// Restricted mode off only, and never catalog installs (info.repository):
+// those update through the catalog (fork, 2026-12-07).
 async function communityPlugins() {
-	return (await getPluginHost()).list().filter(info => info.origin === "community");
+	const host = await getPluginHost();
+	if (!host.communityEnabled()) return [];
+	return host.list().filter(info => info.origin === "community" && !info.repository);
 }
 
 export async function GET() {

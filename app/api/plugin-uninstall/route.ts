@@ -22,6 +22,9 @@ export async function POST(request: Request) {
 		const host = await getPluginHost();
 		const plugin = host.list().find(p => p.id === id && p.origin === "community");
 		if (!plugin) throw new PluginInstallError("Unknown community plugin.");
+		// Catalog installs uninstall through the catalog, which keeps their data (fork, 2026-12-07).
+		if (plugin.repository) throw new PluginInstallError("This plugin came from the community catalog. Uninstall it there.");
+		if (!host.communityEnabled()) throw new PluginInstallError("Community plugins are off. Exit restricted mode first.");
 		// 1. The uninstall trigger, before anything changes (owner, 2026-11-21):
 		//    a switched-off plugin is started briefly just for it.
 		const trigger = await host.prepareUninstall(id);

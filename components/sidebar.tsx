@@ -82,6 +82,8 @@ declare global {
 			chooseAttachmentFolder?: () => Promise<string | null>;
 			/** Print a cheat sheet's page to PDF and ask where to save it. */
 			saveCheatSheetPdf?: (html: string, fileName: string) => Promise<{ saved: boolean; path?: string }>;
+			/** Open only the app-owned community plugins directory. */
+			openPluginsFolder?: () => Promise<void>;
 			/** External Next desktop-dev uses the server's web connections. */
 			subscriptionTransport?: "desktop" | "web";
 			openSubscriptionBrowser?: (action: string) => Promise<void>;
@@ -1137,8 +1139,12 @@ function SessionsSidebar() {
 						>
 							Delete…
 						</button>
-						<div className="my-0.5 border-t border-border/60" aria-hidden="true" />
-						<CoverageMenuBlock chatId={ctxChatId} />
+						{chats?.some((c) => c.id === ctxChatId && c.kind !== "practice") && (
+							<>
+								<div className="my-0.5 border-t border-border/60" aria-hidden="true" />
+								<CoverageMenuBlock chatId={ctxChatId} />
+							</>
+						)}
 					</MenuShell>
 				)}
 

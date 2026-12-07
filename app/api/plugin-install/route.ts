@@ -2,7 +2,7 @@
 // POST the zip bytes as the body. ?mode=inspect only checks it and returns
 // what it is; ?mode=install also copies it into the plugins folder. Nothing
 // is run either way; the client then refreshes (and enables, if asked).
-import { assertNotInstalled, inspectPluginZip, installPluginPackage, MAX_PLUGIN_ZIP_BYTES, PluginInstallError, summarizePluginPackage } from "@/src/server";
+import { getPluginHost, assertNotInstalled, inspectPluginZip, installPluginPackage, MAX_PLUGIN_ZIP_BYTES, PluginInstallError, summarizePluginPackage } from "@/src/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,6 +12,7 @@ export async function POST(request: Request) {
 	if (mode !== "inspect" && mode !== "install") return Response.json({ error: "mode must be inspect or install" }, { status: 400 });
 	const declared = Number(request.headers.get("content-length") ?? 0);
 	if (declared > MAX_PLUGIN_ZIP_BYTES) return Response.json({ error: "This zip is larger than 25 MB.", code: "too-large" }, { status: 413 });
+	if (!(await getPluginHost()).communityEnabled()) return Response.json({ error: "Community plugins are off. Exit restricted mode first.", code: "restricted" }, { status: 409 });
 	try {
 		const bytes = new Uint8Array(await request.arrayBuffer());
 		if (!bytes.byteLength) return Response.json({ error: "Choose a .zip file.", code: "invalid" }, { status: 400 });

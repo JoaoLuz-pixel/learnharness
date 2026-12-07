@@ -23,6 +23,8 @@ export type * from "./plugin-submissions.ts";
 
 export const PLUGIN_API_VERSION = 1 as const;
 export const PLUGIN_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+/** Catalog publication staging is never a plugin or plugin-data root. */
+export const COMMUNITY_STAGE_PREFIX = ".catalog-stage-";
 /** Release activation/mount resources; the host accepts synchronous or async cleanup. */
 export type PluginCleanup = () => void | Promise<void>;
 /** What an uninstall handler may answer: nothing (go ahead), or a reason to stop. */
@@ -50,10 +52,13 @@ export interface PluginInfo {
 	/** Host-owned package provenance; never read from a plugin manifest. */
 	origin: "core" | "community";
 	manifest?: PluginManifest;
+	/** Verified catalog source for the installed build, not a manifest claim. */
+	repository?: string;
+	restartRequired?: boolean;
 	enabled: boolean;
 	status: "disabled" | "active" | "error";
 	error?: string;
-	/** Changes only after server restart, not merely after enable/disable. */
+	/** Identifies the loaded build, not merely its enable/disable state. */
 	revision: string;
 }
 export interface PluginNotification {

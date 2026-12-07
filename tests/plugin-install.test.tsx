@@ -131,16 +131,21 @@ describe("updating from GitHub releases", () => {
 });
 
 describe("Community plugins page", () => {
-	it("puts install first and tucks the manual details into a closed Advanced section", () => {
+	it("offers Install from file only outside Restricted mode, and never for Core plugins", () => {
+		// Default snapshot: community plugins off (Restricted mode). The page with
+		// them on is covered in tests/plugin-frontend.test.tsx (fork, 2026-12-07).
 		const html = renderToStaticMarkup(<PluginsSection />);
-		assert.ok(html.indexOf('data-testid="plugin-install"') < html.indexOf('data-testid="plugin-advanced"'));
-		assert.match(html, /Install plugin from file…/);
-		assert.match(html, /accept="\.zip,application\/zip"/);
-		assert.match(html, /drop a plugin <code>\.zip<\/code> here/);
-		const advanced = html.slice(html.indexOf('data-testid="plugin-advanced"'));
-		for (const id of ["plugin-install-help", "plugin-authoring-help", "plugin-directory"]) assert.ok(advanced.includes(`data-testid="${id}"`), id);
-		assert.doesNotMatch(html, /<details[^>]*data-testid="plugin-advanced"[^>]*open/);
+		assert.doesNotMatch(html, /data-testid="plugin-install"/);
+		assert.match(html, /Exit restricted mode/);
 		assert.doesNotMatch(renderToStaticMarkup(<PluginsSection origin="core" />), /Install plugin from file/);
+	});
+	it("the install, update and uninstall routes respect Restricted mode and leave catalog installs to the catalog", () => {
+		const route = (name: string) => fs.readFileSync(new URL(`../app/api/${name}/route.ts`, import.meta.url), "utf8");
+		assert.match(route("plugin-install"), /communityEnabled\(\)\) return Response\.json\(\{ error: "Community plugins are off/);
+		assert.match(route("plugin-updates"), /if \(!host\.communityEnabled\(\)\) return \[\];/);
+		assert.match(route("plugin-updates"), /info\.origin === "community" && !info\.repository/);
+		assert.match(route("plugin-uninstall"), /if \(plugin\.repository\) throw/);
+		assert.match(route("plugin-uninstall"), /if \(!host\.communityEnabled\(\)\) throw/);
 	});
 	it("the install dialog shows what it is, warns, and leaves enabling off by default", () => {
 		const html = renderToStaticMarkup(<InstallDialogBody summary={{ id: "hello-world", name: "Hello World", version: "1.0.0", minAppVersion: "0.6.1", author: "Ada", description: "Says hi", repository: "ada/hello-world", frontend: true, backend: true }} onCancel={() => {}} onInstall={async () => {}} />);
