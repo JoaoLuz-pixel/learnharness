@@ -1,6 +1,7 @@
 /** Bounded plugin-question contracts and browser-safe saved-authority helpers. */
 import type { Static, TSchema } from "typebox";
 import type { PluginCleanup } from "./plugins.ts";
+import type { PluginBadgeProps } from "./plugin-ui.ts";
 import { checkPluginSchema, preparePluginSchema } from "./plugin-validation.ts";
 import { copyImmutableData, ImmutableReadCache } from "./immutable-data.ts";
 import { Format } from "typebox/format";
@@ -65,6 +66,11 @@ export interface PluginQuestionEditorHandle {
 	 * Meta/Ctrl+Enter remains reserved host submission. */
 	handleKeyDown?(key: PluginQuestionEditorKey): "handled" | "pass";
 	appendTranscript?(text: string): void | Promise<void>;
+	/** Optional preferred content width in positive, finite CSS pixels. Include
+	 * plugin chrome, not host padding/borders. Called at most once per live
+	 * mounted editor when expanded, revealed and Adapt question layout is on.
+	 * Use posed content, never the learner's draft. The host may clamp or ignore it. */
+	getPreferredContentWidth?(): number | undefined | Promise<number | undefined>;
 	dispose(): void;
 }
 export interface PluginQuestionRenderer<Q = JsonValue, A = JsonValue> {
@@ -72,6 +78,10 @@ export interface PluginQuestionRenderer<Q = JsonValue, A = JsonValue> {
 	supportedContractVersions: number[];
 	mountQuestion?(container: HTMLElement, context: PluginQuestionMountContext<Q>): void | PluginCleanup | Promise<void | PluginCleanup>;
 	mountAnswerEditor(container: HTMLElement, context: PluginQuestionEditorProps<Q>): PluginQuestionEditorHandle | Promise<PluginQuestionEditorHandle>;
+	/** Synchronous badge for saved grading, called with a detached, deeply frozen
+	 * outcome before `mountAnswered` (if present). A valid descriptor replaces only
+	 * the legacy `headerContainer`; returning undefined leaves that slot unchanged. */
+	formatGradingBadge?(grading: Readonly<PluginQuestionGradingOutcome>): PluginBadgeProps | undefined;
 	mountAnswered?(container: HTMLElement, context: PluginQuestionMountContext<Q> & { readonly answer: A; readonly grading?: PluginQuestionGradingOutcome; readonly headerContainer?: HTMLElement; readonly footerContainer?: HTMLElement }): void | PluginCleanup | Promise<void | PluginCleanup>;
 }
 export interface PluginQuestionOccurrence {
@@ -133,6 +143,13 @@ export interface PluginQuestionCancellation {
 	/** `paused`: the learner sent a message from the "Thinking while reading"
 	 *  box instead of answering; the message follows. Never graded. */
 	reason: "dismissed" | "paused" | "incompatible" | "unreadable-protocol";
+}
+/** A cancellation is a host disposition, never a learner answer. */
+export function pluginQuestionCancellationText(reason: PluginQuestionCancellation["reason"]): string {
+	return reason === "dismissed" ? "The learner dismissed this question without submitting an answer."
+		: reason === "paused" ? "The learner paused this question to send a message (it follows). It was not answered: do not grade it or treat it as a skip. Reply to the message, then decide whether to ask it again."
+		: reason === "incompatible" ? "The host cancelled this question because its plugin explicitly declared the saved contract incompatible."
+		: "The host cancelled this question because its saved host protocol is unreadable.";
 }
 
 export function preparePluginQuestionType<Q extends TSchema, A extends TSchema>(definition: PluginQuestionTypeDefinition<Q, A>): PluginQuestionTypeDefinition<Q, A> {

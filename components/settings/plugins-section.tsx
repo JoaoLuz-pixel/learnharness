@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 import { ChevronRight, ExternalLink, FolderOpen, RefreshCw, Shield, Trash2, Upload } from "lucide-react";
 import { usePlugins } from "@/components/plugins";
+import { PluginIdentityIcon } from "@/components/plugin-icon";
 import type { FrontendPlugin } from "@/components/plugin-manager";
 import { HostDialog } from "@/components/host-dialog";
 import { Button } from "@/components/ui/button";
 import { SettingsRow, SettingsSection } from "./controls";
 import { PluginEnableControls } from "./plugin-enable-controls";
 import { CatalogOperationStatus, CommunityPluginBrowser } from "./community-plugin-browser";
-import { communitySource } from "@/src/core";
+import { communitySource, pluginVersionLabel } from "@/src/core";
 
 export const PLUGIN_TRUST_WARNING = "Community plugins run unreviewed third-party code. They are not sandboxed and can read or change local files, including your chats and credentials, and make network requests.";
 
@@ -177,6 +178,7 @@ function PluginRow({ plugin, onSettings, fileInstalled = false, update, onChange
 		finally { setUpdating(false); }
 	};
 	const name = info.manifest?.name ?? info.id;
+	const nameWithIcon = <span className="inline-flex min-w-0 items-center gap-2"><PluginIdentityIcon info={info} className="size-4 shrink-0 text-muted-foreground" /><span className="min-w-0 break-words">{name}</span></span>;
 	const community = info.origin === "community";
 	const status = plugin.busy ? "Saving…" : plugin.phase === "loading" ? "Loading…" : undefined;
 	const controls = <div className="flex shrink-0 items-center gap-2">
@@ -184,7 +186,7 @@ function PluginRow({ plugin, onSettings, fileInstalled = false, update, onChange
 			<a href={communitySource(info.repository)} target="_blank" rel="noreferrer" aria-label={`Catalog source for ${name}: ${info.repository}`} title={info.repository}><ExternalLink aria-hidden="true" /></a>
 		</Button>}
 		{community && info.repository && <Button variant="outline" size="sm" aria-label={`Uninstall ${name}`} title={info.enabled ? "Disable the plugin before uninstalling" : "Uninstall the build and keep its saved data"} disabled={!manager || !snapshot.catalogUninstallableIds?.includes(info.id) || snapshot.catalogOperation?.phase === "pending" || plugin.busy} onClick={() => void manager?.uninstallFromCatalog(info)}>Uninstall</Button>}
-		<PluginEnableControls plugin={plugin} onSettings={onSettings} />
+		<PluginEnableControls plugin={plugin} onSettings={onSettings} settingsWhenDisabled />
 		{fileInstalled && <Button variant="ghost" size="icon-sm" aria-label={`Uninstall ${name}`} title={`Uninstall ${name}`} data-testid="plugin-uninstall"
 			disabled={!manager || plugin.busy || snapshot.refreshing} onClick={() => setUninstalling(true)}><Trash2 aria-hidden="true" /></Button>}
 	</div>;
@@ -193,8 +195,8 @@ function PluginRow({ plugin, onSettings, fileInstalled = false, update, onChange
 		{community ? <div className="flex items-start justify-between gap-4">
 			<div className="min-w-0 font-prose">
 				<div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 break-words" data-testid="community-plugin-metadata">
-					<span className="text-base font-semibold">{name}</span>
-					{info.manifest && <span className="text-sm text-muted-foreground">v{info.manifest.version}</span>}
+					<span className="min-w-0 text-base font-semibold">{nameWithIcon}</span>
+					<span className="text-sm text-muted-foreground">{pluginVersionLabel(info.manifest?.version)}</span>
 					{info.manifest?.author && <span className="text-sm text-muted-foreground">{info.manifest.author}</span>}
 				</div>
 				{description && <p className="mt-0.5 break-words text-sm text-muted-foreground">{description}</p>}
@@ -202,7 +204,7 @@ function PluginRow({ plugin, onSettings, fileInstalled = false, update, onChange
 			</div>
 			{controls}
 		</div> : <>
-			<SettingsRow label={name} hint={plugin.busy ? "Saving…" : plugin.error ? "Error" : status ?? (info.enabled ? "Enabled" : "Disabled")}>{controls}</SettingsRow>
+			<SettingsRow label={nameWithIcon} hint={plugin.busy ? "Saving…" : plugin.error ? "Error" : status ?? (info.enabled ? "Enabled" : "Disabled")}>{controls}</SettingsRow>
 			{description && <p className="mt-1 font-prose text-sm text-muted-foreground">{description}</p>}
 		</>}
 		{fileInstalled && update?.available && <div data-testid="plugin-update" className="mt-2 flex flex-wrap items-center gap-2 text-xs">

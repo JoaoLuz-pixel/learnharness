@@ -142,6 +142,9 @@ export const PROMPTS_OVERRIDE_DIR = path.join(/* turbopackIgnore: true */ DATA_R
  */
 export const THEMES_DIR = path.join(/* turbopackIgnore: true */ DATA_ROOT, "themes");
 
+/** Explicitly downloaded speech models; never packaged with the app. */
+export const DICTATION_MODELS_DIR = path.join(/* turbopackIgnore: true */ DATA_ROOT, "dictation", "models");
+
 /**
  * DEVICE SYNC's private state (owner, 2026-11-15): the device key, each
  * synced file's last-synced BASE, conflicts, backups and set-aside

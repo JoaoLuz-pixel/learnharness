@@ -7,9 +7,9 @@
  *   window.lh.platform — read-only OS identity for native window-control
  *   gutters (darwin: left traffic lights; win32/linux: right overlay).
  *
- *   window.lh.expandWindow() — widen the window to the sidebar auto-close
- *   threshold (928px) when the sidebar is opened below it. The main
- *   process clamps: no-op if the window is already wide enough.
+ *   window.lh.expandWindow() — widen to the sidebar auto-close threshold
+ *   (928px); an optional minimumCssWidth instead requests a zoom-adjusted
+ *   companion minimum, capped to the display. Neither form shrinks.
  *
  *   window.lh.onZoom(cb) / window.lh.getZoom() — the zoom truth (owner
  *   round 7, 2026-10-05): every ⌘±/⌘0 change arrives as "lh:zoom" with
@@ -31,7 +31,7 @@
  *   (theme wave, 2026-11-04): main sets nativeTheme.themeSource and
  *   repaints the native window background / control overlay to match.
  *
- * Channel names are mirrored in electron/main.cjs — keep them in sync.
+ * Channel names are mirrored in Electron main handlers — keep them in sync.
  */
 const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
@@ -53,6 +53,16 @@ contextBridge.exposeInMainWorld("lh", {
 	// Save a cheat sheet's print page as PDF (main prints it, asks where to save).
 	saveCheatSheetPdf: (html, fileName) => ipcRenderer.invoke("lh:cheatsheet:pdf", html, fileName),
 	openPluginsFolder: () => ipcRenderer.invoke("lh:plugins:open-folder"),
+	// Host-owned preferences only. Main checks the exact sender and key/codec.
+	uiPreferences: {
+		// One cached snapshot per renderer document, before any layout action.
+		read: key => {
+			const result = ipcRenderer.sendSync("lh:ui-preferences:read", key);
+			if (result?.ok !== true) throw new Error("UI preference profile unavailable.");
+			return result.value;
+		},
+		write: (key, raw) => ipcRenderer.invoke("lh:ui-preferences:write", key, raw),
+	},
 	...(process.argv?.includes("--lh-web-subscriptions") ? {
 		subscriptionTransport: "web",
 		openSubscriptionBrowser: (action) => ipcRenderer.invoke("lh:subscriptions:web-browser", action),
@@ -66,7 +76,7 @@ contextBridge.exposeInMainWorld("lh", {
 		logout: (id) => ipcRenderer.invoke("lh:chatgpt:control", { op: "logout", id }),
 		consent: (enabled) => ipcRenderer.invoke("lh:chatgpt:control", { op: "consent", enabled }),
 		onChange: (cb) => {
-			const listener = () => cb();
+			const listener = (_event, notifyCatalogReaders) => cb(notifyCatalogReaders);
 			ipcRenderer.on("lh:chatgpt:changed", listener);
 			return () => ipcRenderer.removeListener("lh:chatgpt:changed", listener);
 		},
@@ -86,7 +96,7 @@ contextBridge.exposeInMainWorld("lh", {
 			return () => ipcRenderer.removeListener("lh:subscriptions:changed", listener);
 		},
 	},
-	expandWindow: () => ipcRenderer.send("lh:expand-window"),
+	expandWindow: (minimumCssWidth) => minimumCssWidth === undefined ? ipcRenderer.send("lh:expand-window") : ipcRenderer.send("lh:expand-window", minimumCssWidth),
 	setAppearance: (a) => ipcRenderer.send("lh:appearance", a),
 	onZoom: (cb) => {
 		const listener = (_event, factor) => cb(factor);

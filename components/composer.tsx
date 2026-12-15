@@ -172,13 +172,14 @@ export function Composer({
 	return (
 		<form
 			data-testid="composer"
-			className="flex flex-wrap items-end gap-1.5 p-1.5"
+			className="flex flex-col gap-1.5 p-1.5"
 			onSubmit={(e) => {
 				e.preventDefault();
 				act();
 			}}
 		>
 			{images && <StagedImageStrip images={images.images} onRemove={images.remove} notice={images.notice} onDismissNotice={images.dismissNotice} />}
+			<div className="flex items-end gap-1.5">
 			<PathInput
 				ref={editorRef}
 				value={value}
@@ -252,6 +253,7 @@ export function Composer({
 						{busy && !canSend ? <SquareIcon className="size-4" /> : <CornerDownLeftIcon className="size-5" />}
 					</button>
 				)}
+			</div>
 		</form>
 	);
 }

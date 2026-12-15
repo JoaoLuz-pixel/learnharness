@@ -21,7 +21,7 @@
 
 ## What this fork adds
 
-On top of LearnHarness 0.8.0, including its community plugin catalog ([details and dates in NOTICE.md](NOTICE.md)):
+On top of LearnHarness 0.9.0, including its community plugin catalog and Session Notes ([details and dates in NOTICE.md](NOTICE.md)):
 
 - **Images and documents in the chat:** paste or drop images, and attach documents by paste, drop or paperclip in both the main bar and the "Thinking while reading" box. The agent reads Word, PowerPoint, Excel, OpenDocument and `.zip` files.
 - **"Thinking while reading" send:** post a remark or question at any time; the open question is paused and the teacher responds.
@@ -66,7 +66,7 @@ Future teaching sessions can read the graph instead of starting from scratch. Pr
 - **Windows (x64 or ARM64):** run the installer for your PC's processor: `x64` for most PCs, `arm64` for Windows on ARM (for example Snapdragon laptops), where it runs natively instead of under emulation. It is currently unsigned; Windows may show an “unknown publisher” or SmartScreen warning.
 - **Linux (x64):** make the AppImage executable and open it, or install the Debian/Ubuntu `.deb`.
 
-Choose your models, then start a session with what you want to understand. You can use provider API keys, supported subscription connections in the desktop app, an installed [Claude Code CLI](docs/claude-code.md), or a [custom OpenAI-compatible endpoint](docs/custom-providers.md), including a local model server. Optional dictation and web search use separate service keys. Web research can use a Tavily, Brave, Exa, Firecrawl, or Ollama key in Settings → Providers → Search. Ollama search uses its hosted service, not a local model server.
+Choose your models, then start a session with what you want to understand. You can use provider API keys, supported subscription connections in the desktop app, an installed [Claude Code CLI](docs/claude-code.md), or a [custom OpenAI-compatible endpoint](docs/custom-providers.md), including a local model server. Dictation supports cloud services, a custom transcription server, and on-device Parakeet with an explicitly downloaded speech model. Web search uses separate service keys. Web research can use a Tavily, Brave, Exa, Firecrawl, or Ollama key in Settings → Providers → Search. Ollama search uses its hosted service, not a local model server.
 
 See [Getting started](docs/getting-started.md) for model setup, dictation, files, and notes imports, and [context, caching, and costs](docs/compaction-accounting.md) for advanced cache preferences.
 

@@ -513,9 +513,8 @@ export function DeviceSyncSection() {
 				</SettingsRow>
 			))}
 			<SettingsRow label="Check for other devices' changes every" hint="Your own changes are sent within about a second">
-				<ThinSelect ariaLabel="Sync interval" value={String(status.intervalSec)} onChange={v => void run(() => act("configure", { intervalSec: Number(v) }))}>
-					{SYNC_INTERVALS.map(s => <option key={s} value={s}>{s} seconds</option>)}
-				</ThinSelect>
+				<ThinSelect ariaLabel="Sync interval" value={String(status.intervalSec)} onChange={v => void run(() => act("configure", { intervalSec: Number(v) }))}
+					options={SYNC_INTERVALS.map(s => ({ value: String(s), label: `${s} seconds` }))} />
 			</SettingsRow>
 			<p className="text-xs text-muted-foreground">API keys and provider logins never sync: each device keeps its own.</p>
 		</SettingsGroup>

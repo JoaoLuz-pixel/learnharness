@@ -207,9 +207,7 @@ export function resolveSettings(record: UserSettings | null): EffectiveSettings 
 			autoUpdate: record?.general?.autoUpdate ?? FACTORY_SETTINGS.general.autoUpdate,
 			confirmPauseQuestion: record?.general?.confirmPauseQuestion ?? FACTORY_SETTINGS.general.confirmPauseQuestion,
 		},
-		dictation: {
-			language: record?.dictation?.language ?? FACTORY_SETTINGS.dictation.language,
-		},
+		dictation: { ...FACTORY_SETTINGS.dictation, ...record?.dictation },
 		agent: {
 			workerRequestConcurrency: agent.workerRequestConcurrency ?? FACTORY_SETTINGS.agent.workerRequestConcurrency,
 			models,
