@@ -18,12 +18,12 @@ const SEGMENT = /^[A-Za-z0-9._-]+$/;
 
 export class LocalFolderStore implements FolderStore {
 	readonly root: string;
-	constructor(root: string) { this.root = path.resolve(root); }
+	constructor(root: string) { this.root = path.resolve(/* turbopackIgnore: true */ root); }
 
 	private abs(rel: string): string {
 		const parts = rel.split("/");
 		if (!parts.length || parts.some(p => !SEGMENT.test(p) || p.startsWith("."))) throw new Error(`Unsafe sync path ${rel}`);
-		return path.join(this.root, ...parts);
+		return path.join(/* turbopackIgnore: true */ this.root, ...parts);
 	}
 	async read(rel: string): Promise<Buffer | null> {
 		try { return await fs.promises.readFile(this.abs(rel)); }
@@ -32,7 +32,7 @@ export class LocalFolderStore implements FolderStore {
 	async write(rel: string, bytes: Buffer): Promise<void> {
 		const file = this.abs(rel);
 		await fs.promises.mkdir(path.dirname(file), { recursive: true });
-		const temp = path.join(path.dirname(file), `.lh-tmp-${randomUUID()}`);
+		const temp = path.join(/* turbopackIgnore: true */ path.dirname(file), `.lh-tmp-${randomUUID()}`);
 		await fs.promises.writeFile(temp, bytes);
 		try { await fs.promises.rename(temp, file); }
 		catch (err) { await fs.promises.rm(temp, { force: true }); throw err; }
@@ -61,11 +61,11 @@ function isMissing(err: unknown): boolean {
 /** The store for a cloud folder the learner picked. Refuses a folder that
  *  is not there (the cloud app is not installed, or a drive is missing). */
 export function cloudFolderStore(picked: string): LocalFolderStore {
-	const resolved = path.resolve(picked);
+	const resolved = path.resolve(/* turbopackIgnore: true */ picked);
 	let stat: fs.Stats;
 	try { stat = fs.statSync(resolved); } catch { throw new Error("That folder could not be found. Check that your cloud app is installed and signed in."); }
 	if (!stat.isDirectory()) throw new Error("Choose a folder, not a file.");
-	return new LocalFolderStore(path.join(resolved, CLOUD_SYNC_FOLDER));
+	return new LocalFolderStore(path.join(/* turbopackIgnore: true */ resolved, CLOUD_SYNC_FOLDER));
 }
 
 /** Folders that look like a cloud app's synced folder on this computer. */
@@ -77,19 +77,19 @@ export function suggestCloudFolders(env: NodeJS.ProcessEnv = process.env, home =
 	add("OneDrive", env.OneDriveConsumer);
 	add("OneDrive", env.OneDriveCommercial);
 	add("OneDrive", env.OneDrive);
-	add("OneDrive", path.join(home, "OneDrive"));
+	add("OneDrive", path.join(/* turbopackIgnore: true */ home, "OneDrive"));
 	if (platform === "darwin") {
-		add("iCloud Drive", path.join(home, "Library", "Mobile Documents", "com~apple~CloudDocs"));
-		add("OneDrive", path.join(home, "Library", "CloudStorage", "OneDrive-Personal"));
+		add("iCloud Drive", path.join(/* turbopackIgnore: true */ home, "Library", "Mobile Documents", "com~apple~CloudDocs"));
+		add("OneDrive", path.join(/* turbopackIgnore: true */ home, "Library", "CloudStorage", "OneDrive-Personal"));
 	} else {
-		add("iCloud Drive", path.join(home, "iCloudDrive"));
+		add("iCloud Drive", path.join(/* turbopackIgnore: true */ home, "iCloudDrive"));
 	}
-	add("Dropbox", path.join(home, "Dropbox"));
-	add("Google Drive", path.join(home, "Google Drive"));
+	add("Dropbox", path.join(/* turbopackIgnore: true */ home, "Dropbox"));
+	add("Google Drive", path.join(/* turbopackIgnore: true */ home, "Google Drive"));
 	if (platform === "win32") add("Google Drive", "G:\\My Drive");
 	const seen = new Set<string>();
 	return candidates.filter(c => {
-		const key = path.resolve(c.path).toLowerCase();
+		const key = path.resolve(/* turbopackIgnore: true */ c.path).toLowerCase();
 		if (seen.has(key)) return false;
 		seen.add(key);
 		try { return fs.statSync(c.path).isDirectory(); } catch { return false; }

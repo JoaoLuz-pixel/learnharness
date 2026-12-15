@@ -134,14 +134,14 @@ export const defaultInstallPaths = (): InstallPaths => ({
 /** The installed package's manifest (raw JSON), or null. */
 export function installedManifest(id: string, paths: InstallPaths = defaultInstallPaths()): Record<string, unknown> | null {
 	if (!PLUGIN_ID_PATTERN.test(id)) return null;
-	try { return JSON.parse(fs.readFileSync(path.join(paths.pluginDirectory, id, "dist", "manifest.json"), "utf8")) as Record<string, unknown>; }
+	try { return JSON.parse(fs.readFileSync(path.join(/* turbopackIgnore: true */ paths.pluginDirectory, id, "dist", "manifest.json"), "utf8")) as Record<string, unknown>; }
 	catch { return null; }
 }
 
 function stage(pkg: PluginPackage, paths: InstallPaths): string {
-	const dir = path.join(paths.stagingDirectory, randomUUID());
+	const dir = path.join(/* turbopackIgnore: true */ paths.stagingDirectory, randomUUID());
 	for (const [rel, bytes] of pkg.files) {
-		const target = path.join(dir, ...rel.split("/"));
+		const target = path.join(/* turbopackIgnore: true */ dir, ...rel.split("/"));
 		if (!target.startsWith(dir + path.sep)) throw new PluginInstallError("Refused: unsafe path in the zip.");
 		fs.mkdirSync(path.dirname(target), { recursive: true });
 		fs.writeFileSync(target, bytes);
@@ -152,7 +152,7 @@ function stage(pkg: PluginPackage, paths: InstallPaths): string {
 /** Refuse (and say so) when this plugin is already installed. Checked as
  *  soon as a zip is inspected, so no install dialog opens for a duplicate. */
 export function assertNotInstalled(id: string, paths: InstallPaths = defaultInstallPaths()): void {
-	if (!fs.existsSync(path.join(paths.pluginDirectory, id))) return;
+	if (!fs.existsSync(path.join(/* turbopackIgnore: true */ paths.pluginDirectory, id))) return;
 	const current = installedManifest(id, paths);
 	const version = typeof current?.version === "string" ? ` v${current.version}` : "";
 	throw new PluginInstallError(`${typeof current?.name === "string" ? current.name : id}${version} is already installed. To get a newer version, use Update in its entry (when it names its GitHub repository), or remove its folder first.`, "duplicate");
@@ -160,13 +160,13 @@ export function assertNotInstalled(id: string, paths: InstallPaths = defaultInst
 
 /** Install a NEW plugin. Refuses one that is already installed. */
 export function installPluginPackage(pkg: PluginPackage, paths: InstallPaths = defaultInstallPaths()): void {
-	const root = path.join(paths.pluginDirectory, pkg.manifest.id);
+	const root = path.join(/* turbopackIgnore: true */ paths.pluginDirectory, pkg.manifest.id);
 	assertNotInstalled(pkg.manifest.id, paths);
 	fs.mkdirSync(paths.pluginDirectory, { recursive: true });
 	const staged = stage(pkg, paths);
 	try {
 		fs.mkdirSync(root);
-		fs.renameSync(staged, path.join(root, "dist"));
+		fs.renameSync(staged, path.join(/* turbopackIgnore: true */ root, "dist"));
 	} catch (err) {
 		fs.rmSync(staged, { recursive: true, force: true });
 		try { fs.rmdirSync(root); } catch { /* not empty or absent */ }
@@ -181,10 +181,10 @@ export function replacePluginPackage(pkg: PluginPackage, paths: InstallPaths = d
 	if (!current) throw new PluginInstallError(`${id} is not installed.`, "mismatch");
 	const from = typeof current.version === "string" ? current.version : "0.0.0";
 	if (compareVersions(pkg.manifest.version, from) <= 0) throw new PluginInstallError(`The release is v${pkg.manifest.version}, not newer than the installed v${from}.`, "not-newer");
-	const dist = path.join(paths.pluginDirectory, id, "dist");
+	const dist = path.join(/* turbopackIgnore: true */ paths.pluginDirectory, id, "dist");
 	if (fs.lstatSync(dist).isSymbolicLink()) throw new PluginInstallError("Refused: this plugin's dist folder is a link (a development install). Update it from its source instead.");
 	const staged = stage(pkg, paths);
-	const backup = path.join(paths.stagingDirectory, `backup-${randomUUID()}`);
+	const backup = path.join(/* turbopackIgnore: true */ paths.stagingDirectory, `backup-${randomUUID()}`);
 	fs.renameSync(dist, backup);
 	try { fs.renameSync(staged, dist); }
 	catch (err) {
@@ -289,7 +289,7 @@ export interface InstalledFolderInfo {
 
 function gitRemote(folder: string): string | undefined {
 	let config: string;
-	try { config = fs.readFileSync(path.join(folder, ".git", "config"), "utf8"); } catch { return undefined; }
+	try { config = fs.readFileSync(path.join(/* turbopackIgnore: true */ folder, ".git", "config"), "utf8"); } catch { return undefined; }
 	const remotes = [...config.matchAll(/\[remote "([^"]+)"\]([^[]*)/g)].map(m => ({ name: m[1]!, url: m[2]!.match(/^\s*url\s*=\s*(.+?)\s*$/m)?.[1] }));
 	const url = (remotes.find(r => r.name === "origin") ?? remotes[0])?.url;
 	if (!url) return undefined;
@@ -300,8 +300,8 @@ function gitRemote(folder: string): string | undefined {
 function communityFolder(id: string, paths: InstallPaths): string {
 	if (!PLUGIN_ID_PATTERN.test(id)) throw new PluginInstallError("Unknown plugin.");
 	if ((corePluginIds as string[]).includes(id)) throw new PluginInstallError("Core plugins can't be uninstalled; switch them off instead.", "reserved");
-	const folder = path.join(paths.pluginDirectory, id);
-	if (path.resolve(path.dirname(folder)) !== path.resolve(paths.pluginDirectory)) throw new PluginInstallError("Unknown plugin.");
+	const folder = path.join(/* turbopackIgnore: true */ paths.pluginDirectory, id);
+	if (path.resolve(/* turbopackIgnore: true */ path.dirname(folder)) !== path.resolve(/* turbopackIgnore: true */ paths.pluginDirectory)) throw new PluginInstallError("Unknown plugin.");
 	return folder;
 }
 
@@ -311,7 +311,7 @@ export function installedFolderInfo(id: string, paths: InstallPaths = defaultIns
 	let stat: fs.Stats;
 	try { stat = fs.lstatSync(folder); } catch { throw new PluginInstallError("This plugin's folder no longer exists."); }
 	const link = stat.isSymbolicLink();
-	const has = (name: string) => { try { fs.lstatSync(path.join(folder, name)); return true; } catch { return false; } };
+	const has = (name: string) => { try { fs.lstatSync(path.join(/* turbopackIgnore: true */ folder, name)); return true; } catch { return false; } };
 	const development = !link && (has(".git") || has("package.json") || has("src"));
 	const remote = development ? gitRemote(folder) : undefined;
 	return { id, kind: development ? "development" : "package", link, ...(remote ? { remote } : {}), path: folder };
@@ -322,7 +322,7 @@ export function installedFolderInfo(id: string, paths: InstallPaths = defaultIns
  *  delete stopped half-way through a git clone (EPERM) without this. */
 function makeWritable(dir: string): void {
 	for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-		const full = path.join(dir, entry.name);
+		const full = path.join(/* turbopackIgnore: true */ dir, entry.name);
 		if (entry.isSymbolicLink()) continue;
 		if (entry.isDirectory()) { try { fs.chmodSync(full, 0o777); } catch { /* best effort */ } makeWritable(full); }
 		else { try { fs.chmodSync(full, 0o666); } catch { /* best effort */ } }

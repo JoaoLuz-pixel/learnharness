@@ -73,11 +73,11 @@ class SyncKeyMissingError extends Error {
 	constructor() { super("This device no longer has the password for its sync. Use Change sync and join it again with the password; nothing on this device was changed."); }
 }
 
-const STATE_FILE = () => path.join(SYNC_DIR, "state.json");
-const KEY_FILE = () => path.join(SYNC_DIR, "device_ed25519");
-const BASE_DIR = () => path.join(SYNC_DIR, "base");
-const PEER_DIR = (syncId: string) => path.join(SYNC_DIR, "peer", syncId);
-const HOST_DIR = () => path.join(SYNC_DIR, "host");
+const STATE_FILE = () => path.join(/* turbopackIgnore: true */ SYNC_DIR, "state.json");
+const KEY_FILE = () => path.join(/* turbopackIgnore: true */ SYNC_DIR, "device_ed25519");
+const BASE_DIR = () => path.join(/* turbopackIgnore: true */ SYNC_DIR, "base");
+const PEER_DIR = (syncId: string) => path.join(/* turbopackIgnore: true */ SYNC_DIR, "peer", syncId);
+const HOST_DIR = () => path.join(/* turbopackIgnore: true */ SYNC_DIR, "host");
 const LOCK_TTL_MS = 90_000;
 const BACKOFF_MS = [5_000, 10_000, 30_000, 60_000];
 
@@ -123,10 +123,10 @@ class FsContentCache implements ContentCache {
 	constructor(private dir: string) {}
 	get(hash: string): Buffer | null {
 		if (!/^[0-9a-f]{64}$/.test(hash)) return null;
-		try { const bytes = fs.readFileSync(path.join(this.dir, hash)); return hashBytes(bytes) === hash ? bytes : null; } catch { return null; }
+		try { const bytes = fs.readFileSync(path.join(/* turbopackIgnore: true */ this.dir, hash)); return hashBytes(bytes) === hash ? bytes : null; } catch { return null; }
 	}
 	put(bytes: Buffer): void {
-		const file = path.join(this.dir, hashBytes(bytes));
+		const file = path.join(/* turbopackIgnore: true */ this.dir, hashBytes(bytes));
 		if (fs.existsSync(file)) return;
 		fs.mkdirSync(this.dir, { recursive: true });
 		writeFileAtomicSync(file, bytes);
@@ -135,13 +135,13 @@ class FsContentCache implements ContentCache {
 	prune(keep: Set<string>): void {
 		let names: string[];
 		try { names = fs.readdirSync(this.dir); } catch { return; }
-		for (const name of names) if (/^[0-9a-f]{64}$/.test(name) && !keep.has(name)) { try { fs.unlinkSync(path.join(this.dir, name)); } catch { /* next time */ } }
+		for (const name of names) if (/^[0-9a-f]{64}$/.test(name) && !keep.has(name)) { try { fs.unlinkSync(path.join(/* turbopackIgnore: true */ this.dir, name)); } catch { /* next time */ } }
 	}
 }
 
 const sameEndpoint = (a: SyncEndpointView | null, b: SyncEndpointView): boolean => {
 	if (!a || a.kind !== b.kind) return false;
-	if (a.kind === "folder" && b.kind === "folder") return path.resolve(a.path) === path.resolve(b.path);
+	if (a.kind === "folder" && b.kind === "folder") return path.resolve(/* turbopackIgnore: true */ a.path) === path.resolve(/* turbopackIgnore: true */ b.path);
 	if ((a.kind === "ssh" || a.kind === "host") && (b.kind === "ssh" || b.kind === "host")) return a.host === b.host && a.port === b.port && a.fingerprint === b.fingerprint;
 	return a.kind === "self";
 };
@@ -518,7 +518,7 @@ class DeviceSyncService {
 		for (const file of [KEY_FILE(), `${KEY_FILE()}.pub`]) { try { fs.unlinkSync(file); } catch { /* absent */ } }
 		this.base.clear();
 		forgetSyncKey();
-		fs.rmSync(path.join(SYNC_DIR, "peer"), { recursive: true, force: true });
+		fs.rmSync(path.join(/* turbopackIgnore: true */ SYNC_DIR, "peer"), { recursive: true, force: true });
 		Object.assign(this.state, { endpoint: null, syncId: null, syncName: null, syncLocked: false, enabled: false, joined: false, conflicts: [], lastSyncAt: null });
 		this.pendingCreate = null; this.pendingJoin = null;
 		this.devices = []; this.remoteLocks = [];
@@ -610,9 +610,9 @@ class DeviceSyncService {
 	/** First sync with an endpoint: a full local backup, and the set-aside choice. */
 	private firstSyncSafety(): void {
 		const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-		snapshotDataDir(PATHS.data, path.join(SYNC_DIR, "backups", stamp));
+		snapshotDataDir(PATHS.data, path.join(/* turbopackIgnore: true */ SYNC_DIR, "backups", stamp));
 		if (this.pendingJoin === "set-aside") {
-			const files = snapshotDataDir(PATHS.data, path.join(SYNC_DIR, "set-aside", stamp), { move: true });
+			const files = snapshotDataDir(PATHS.data, path.join(/* turbopackIgnore: true */ SYNC_DIR, "set-aside", stamp), { move: true });
 			this.state.setAside.push({ id: stamp, createdAt: new Date().toISOString(), files });
 		}
 	}
@@ -639,7 +639,7 @@ class DeviceSyncService {
 				if (this.pendingCreate) {
 					if (meta) throw new Error("A sync already exists there. Check the endpoint again and pick it, or create another.");
 					const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-					snapshotDataDir(PATHS.data, path.join(SYNC_DIR, "backups", stamp));
+					snapshotDataDir(PATHS.data, path.join(/* turbopackIgnore: true */ SYNC_DIR, "backups", stamp));
 					await endpoint.initialize(this.state.deviceName, this.pendingCreate.name);
 				} else if (!meta) throw new Error("This sync is no longer on the endpoint. Use Change sync to pick another.");
 				else this.firstSyncSafety();
@@ -676,7 +676,7 @@ class DeviceSyncService {
 	}
 
 	/* ── shared-folder syncs ── */
-	private peerStateFile(syncId: string) { return path.join(PEER_DIR(syncId), "state.json"); }
+	private peerStateFile(syncId: string) { return path.join(/* turbopackIgnore: true */ PEER_DIR(syncId), "state.json"); }
 	private loadPeerState(syncId: string): PeerState {
 		try {
 			const value = JSON.parse(fs.readFileSync(this.peerStateFile(syncId), "utf8")) as PeerState;
@@ -688,7 +688,7 @@ class DeviceSyncService {
 		fs.mkdirSync(PEER_DIR(syncId), { recursive: true });
 		writeFileAtomicSync(this.peerStateFile(syncId), JSON.stringify(state), { mode: 0o600 });
 	}
-	private peerCache(syncId: string) { return new FsContentCache(path.join(PEER_DIR(syncId), "cache")); }
+	private peerCache(syncId: string) { return new FsContentCache(path.join(/* turbopackIgnore: true */ PEER_DIR(syncId), "cache")); }
 
 	private async peerCycle(): Promise<void> {
 		if (!this.state.enabled || !this.state.endpoint || !this.state.syncId) return;
@@ -841,12 +841,12 @@ class DeviceSyncService {
 	restoreSetAside(id: string): void {
 		const entry = this.state.setAside.find(s => s.id === id);
 		if (!entry) throw new Error("Unknown set-aside snapshot");
-		const dir = path.join(SYNC_DIR, "set-aside", id);
+		const dir = path.join(/* turbopackIgnore: true */ SYNC_DIR, "set-aside", id);
 		for (const rel of listSnapshot(dir)) {
 			const scope = classifySyncPath(rel);
 			if (!scope) continue;
-			const target = path.join(PATHS.data, ...rel.split("/"));
-			const bytes = fs.readFileSync(path.join(dir, ...rel.split("/")));
+			const target = path.join(/* turbopackIgnore: true */ PATHS.data, ...rel.split("/"));
+			const bytes = fs.readFileSync(path.join(/* turbopackIgnore: true */ dir, ...rel.split("/")));
 			fs.mkdirSync(path.dirname(target), { recursive: true });
 			if (scope.kind === "ledger") {
 				const current = fs.existsSync(target) ? fs.readFileSync(target, "utf8") : null;
@@ -859,7 +859,7 @@ class DeviceSyncService {
 	}
 	deleteSetAside(id: string): void {
 		if (!/^[0-9TZ-]+$/.test(id)) throw new Error("Unknown set-aside snapshot");
-		fs.rmSync(path.join(SYNC_DIR, "set-aside", id), { recursive: true, force: true });
+		fs.rmSync(path.join(/* turbopackIgnore: true */ SYNC_DIR, "set-aside", id), { recursive: true, force: true });
 		this.state.setAside = this.state.setAside.filter(s => s.id !== id);
 		this.save(); this.changed();
 	}

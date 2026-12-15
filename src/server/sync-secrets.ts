@@ -19,7 +19,7 @@ const CHANNEL = "lh:sync";
 interface StoredSecret { kind: "system" | "file"; value: string }
 interface SecretsFile { version: 1; keys: Record<string, StoredSecret> }
 
-const file = () => path.join(SYNC_DIR, "secrets.json");
+const file = () => path.join(/* turbopackIgnore: true */ SYNC_DIR, "secrets.json");
 function readFile(): SecretsFile {
 	try {
 		const value = JSON.parse(fs.readFileSync(file(), "utf8")) as SecretsFile;

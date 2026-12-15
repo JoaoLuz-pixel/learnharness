@@ -27,12 +27,12 @@ export class CheatSheetError extends Error {
 
 function sheetFile(chatId: string): string {
 	if (!/^[A-Za-z0-9_-]+$/.test(chatId)) throw new CheatSheetError("Unknown session", 404);
-	return path.join(PATHS.cheatsheets, `${chatId}.md`);
+	return path.join(/* turbopackIgnore: true */ PATHS.cheatsheets, `${chatId}.md`);
 }
 
 /** The sheet's markdown ("" when it has none yet). */
 export function readCheatSheet(chatId: string): string {
-	try { return fs.readFileSync(sheetFile(chatId), "utf8"); }
+	try { return fs.readFileSync(/* turbopackIgnore: true */ sheetFile(chatId), "utf8"); }
 	catch (err) { if ((err as NodeJS.ErrnoException).code === "ENOENT") return ""; throw err; }
 }
 
@@ -53,7 +53,7 @@ export function appendCheatSheet(chatId: string, addition: string): string {
 }
 
 export function deleteCheatSheet(chatId: string): void {
-	try { fs.unlinkSync(sheetFile(chatId)); }
+	try { fs.unlinkSync(/* turbopackIgnore: true */ sheetFile(chatId)); }
 	catch (err) { if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err; }
 }
 

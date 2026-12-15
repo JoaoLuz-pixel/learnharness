@@ -57,7 +57,7 @@ export class SyncHost {
 	private hostKey: { privateKey: string; fingerprint: string };
 
 	constructor(readonly dir: string, private onChange: () => void = () => {}) {
-		this.store = new LocalFolderStore(path.join(dir, "store"));
+		this.store = new LocalFolderStore(path.join(/* turbopackIgnore: true */ dir, "store"));
 		this.hostKey = this.loadHostKey();
 	}
 
@@ -70,7 +70,7 @@ export class SyncHost {
 	}
 
 	private loadHostKey(): { privateKey: string; fingerprint: string } {
-		const file = path.join(this.dir, "host_ed25519");
+		const file = path.join(/* turbopackIgnore: true */ this.dir, "host_ed25519");
 		let privateKey: string;
 		try { privateKey = fs.readFileSync(file, "utf8"); }
 		catch {
@@ -84,7 +84,7 @@ export class SyncHost {
 		return { privateKey, fingerprint: hostKeyFingerprint(key.getPublicSSH()) };
 	}
 
-	private membersFile() { return path.join(this.dir, "members.json"); }
+	private membersFile() { return path.join(/* turbopackIgnore: true */ this.dir, "members.json"); }
 	private members(): Members {
 		try { const value = JSON.parse(fs.readFileSync(this.membersFile(), "utf8")) as Members; return value && typeof value === "object" ? value : {}; } catch { return {}; }
 	}

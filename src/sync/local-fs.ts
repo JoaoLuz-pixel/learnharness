@@ -12,10 +12,10 @@ import { inSyncScope, type SyncToggles } from "./scope.ts";
 
 function walk(root: string, visit: (rel: string, abs: string, stat: fs.Stats) => void, prefix = ""): void {
 	let entries: fs.Dirent[];
-	try { entries = fs.readdirSync(path.join(root, prefix), { withFileTypes: true }); } catch { return; }
+	try { entries = fs.readdirSync(path.join(/* turbopackIgnore: true */ root, prefix), { withFileTypes: true }); } catch { return; }
 	for (const entry of entries) {
 		const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
-		const abs = path.join(root, rel);
+		const abs = path.join(/* turbopackIgnore: true */ root, rel);
 		if (entry.isSymbolicLink()) continue; // never follow links out of the data dir
 		if (entry.isDirectory()) walk(root, visit, rel);
 		else if (entry.isFile()) { try { visit(rel, abs, fs.statSync(abs)); } catch { /* vanished */ } }
@@ -23,7 +23,7 @@ function walk(root: string, visit: (rel: string, abs: string, stat: fs.Stats) =>
 }
 
 function resolveInside(root: string, rel: string): string {
-	const abs = path.resolve(root, ...rel.split("/"));
+	const abs = path.resolve(/* turbopackIgnore: true */ root, ...rel.split("/"));
 	if (abs !== root && !abs.startsWith(root + path.sep)) throw new Error(`Path escapes the data dir: ${rel}`);
 	return abs;
 }
@@ -85,7 +85,7 @@ export function snapshotDataDir(root: string, dest: string, opts: { move?: boole
 	const all: SyncToggles = { layout: true, settings: true, plugins: true, promptsThemes: true, cheatsheets: true };
 	walk(root, (rel, abs) => {
 		if (!inSyncScope(rel, all)) return;
-		const target = path.join(dest, ...rel.split("/"));
+		const target = path.join(/* turbopackIgnore: true */ dest, ...rel.split("/"));
 		fs.mkdirSync(path.dirname(target), { recursive: true });
 		fs.copyFileSync(abs, target);
 		if (opts.move) fs.unlinkSync(abs);
