@@ -21,7 +21,7 @@
 
 ## What this fork adds
 
-On top of LearnHarness 0.9.0, including its community plugin catalog and Session Notes ([details and dates in NOTICE.md](NOTICE.md)):
+On top of LearnHarness 0.9.0, including its community plugin catalog, but without its Session Notes plugin, which was removed because this fork's cheat sheets already cover everything it adds ([details and dates in NOTICE.md](NOTICE.md)):
 
 - **Images and documents in the chat:** paste or drop images, and attach documents by paste, drop or paperclip in both the main bar and the "Thinking while reading" box. The agent reads Word, PowerPoint, Excel, OpenDocument and `.zip` files.
 - **"Thinking while reading" send:** post a remark or question at any time; the open question is paused and the teacher responds.
