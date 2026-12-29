@@ -105,7 +105,7 @@ function createBoundsStore(profileDir) {
  * window-open decision for setWindowOpenHandler, plus a zoom hook.
  */
 function attachAnswerWindow(win, deps) {
-	const { screen, profileDir, backgroundColor, openExternalLink, attachContextMenu, Menu, platform = process.platform } = deps;
+	const { screen, profileDir, chrome, openExternalLink, attachContextMenu, Menu, platform = process.platform } = deps;
 	const store = createBoundsStore(profileDir);
 	let child = null;
 	let zone = null;
@@ -202,7 +202,12 @@ function attachAnswerWindow(win, deps) {
 					minWidth: MIN_SIZE.width,
 					minHeight: MIN_SIZE.height,
 					autoHideMenuBar: true,
-					backgroundColor: backgroundColor(),
+					backgroundColor: chrome().color,
+					// No native header, like the app window: the OS buttons stay as
+					// an overlay and the page's top strip drags the window.
+					...(platform === "darwin"
+						? { titleBarStyle: "hiddenInset" }
+						: { titleBarStyle: "hidden", titleBarOverlay: chrome() }),
 					show: true,
 				},
 			};
@@ -214,6 +219,12 @@ function attachAnswerWindow(win, deps) {
 		},
 		/** The app window is closing: its answer window goes with it. */
 		close: closeChild,
+		/** Theme change: repaint the window background and the OS buttons. */
+		applyChrome(colors) {
+			if (!child || child.isDestroyed()) return;
+			child.setBackgroundColor(colors.color);
+			if (platform !== "darwin") child.setTitleBarOverlay(colors);
+		},
 		setZoom(factor) {
 			if (child && !child.isDestroyed()) child.webContents.setZoomFactor(factor);
 		},

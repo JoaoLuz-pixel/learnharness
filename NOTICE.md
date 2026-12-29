@@ -55,6 +55,8 @@ As required by section 5(a) of the AGPL-3.0, this fork states that it modifies t
 | 2026-12-16 | (removal) | Removed the original's Session Notes Core plugin (its source, authoring-kit copy, docs and test): this fork keeps its own cheat sheets as the notes system. |
 | 2026-12-29 | (this release) | Desktop app: the answer box (question, plugin editor, "Your thinking"/"Your answer", Submit, and the dictation/model bar) can be detached into its own window from an icon in its top-right corner. The window stays open across questions, follows the open session and remembers its size and place; closing it, its reattach icon, or dragging it onto the old dock spot in the main window (outlined while the pointer is over it) puts the box back. Keys, focus and outside clicks work in both windows. |
 | 2026-12-29 | (release) | Version 0.9.2. |
+| 2026-12-29 | (this release) | Answer window: no native title bar (like the main window, the OS buttons stay at the top right and a top strip drags it), and the editor sits right under the question instead of being pushed down by a large gap. |
+| 2026-12-29 | (release) | Version 0.9.3. |
 
 The complete history, with every file changed, is in this repository's commit log: <https://github.com/JoaoLuz-pixel/learnharness/commits/main>.
 

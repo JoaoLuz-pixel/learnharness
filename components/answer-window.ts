@@ -79,6 +79,14 @@ const COPIED_HEAD = "style, link[rel~='stylesheet']";
  * Returns the slot for the dock host and the cleanup.
  */
 export function prepareAnswerDocument(main: Document, child: Document): { slot: HTMLElement; dispose: () => void } {
+	// Standards mode: about:blank starts in quirks mode, where percentage
+	// heights (e.g. a question's `size-full`) stretch to the whole scroll area
+	// and push the editor far below the question.
+	if (child.compatMode === "BackCompat" && typeof child.open === "function") {
+		child.open();
+		child.write("<!DOCTYPE html><html><head></head><body></body></html>");
+		child.close();
+	}
 	// Elements React and plugins create for this window come from the MAIN
 	// document, so they carry the main window's prototypes: `instanceof
 	// HTMLElement` and friends keep working in the app's own code.
@@ -142,7 +150,13 @@ export function prepareAnswerDocument(main: Document, child: Document): { slot: 
 	empty.dataset.answerWindowEmpty = "";
 	empty.textContent = "Open a session in LearnHarness to answer here.";
 	empty.className = "m-auto p-6 text-center text-sm text-muted-foreground";
-	root.append(slot, empty);
+	// No native title bar (like the app window): a thin strip to drag the
+	// window by, as tall as the native minimize/maximize/close overlay.
+	const titleBar = main.createElement("div");
+	titleBar.dataset.answerWindowTitlebar = "";
+	titleBar.className = "lh-drag";
+	titleBar.style.cssText = "flex:none;height:env(titlebar-area-height, 32px);width:100%;";
+	root.append(titleBar, slot, empty);
 	child.body.append(root);
 	const rootObserver = new Observer(() => {
 		syncAttributes(main.documentElement, child.documentElement);

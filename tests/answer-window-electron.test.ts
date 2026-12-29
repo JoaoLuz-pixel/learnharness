@@ -93,6 +93,9 @@ class FakeWin extends EventEmitter {
 	getNormalBounds() { return this.bounds; }
 	getContentBounds() { return this.bounds; }
 	setMenuBarVisibility(v: boolean) { this.menuBar = v; }
+	background = ""; overlay: unknown = null;
+	setBackgroundColor(c: string) { this.background = c; }
+	setTitleBarOverlay(o: unknown) { this.overlay = o; }
 	focus() {}
 	close() { this.closedCount++; this.emit("close"); this.destroyed = true; this.emit("closed"); }
 }
@@ -110,7 +113,7 @@ function setup(platform = "win32") {
 			getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1040 } }),
 		},
 		profileDir,
-		backgroundColor: () => "#111111",
+		chrome: () => ({ color: "#111111", symbolColor: "#eeeeee" }),
 		openExternalLink: (url: string) => external.push(url),
 		platform,
 	});
@@ -132,6 +135,18 @@ describe("answer window wiring", () => {
 		const child = f.open();
 		assert.equal(child.menuBar, false);
 		assert.equal(f.controller.openRequest({ url: "about:blank", frameName: aw.ANSWER_WINDOW_NAME })?.action, "deny", "a second request only focuses the open one");
+	});
+
+	it("has no native header: the OS buttons stay as an overlay in the app's colors, and follow theme changes", () => {
+		const f = setup();
+		const answer = f.controller.openRequest({ url: "about:blank", frameName: aw.ANSWER_WINDOW_NAME })!;
+		assert.equal(answer.overrideBrowserWindowOptions!.titleBarStyle, "hidden");
+		assert.deepEqual(answer.overrideBrowserWindowOptions!.titleBarOverlay, { color: "#111111", symbolColor: "#eeeeee" });
+		const child = new FakeWin(answer.overrideBrowserWindowOptions as unknown as Rect);
+		f.main.webContents.emit("did-create-window", child, { frameName: aw.ANSWER_WINDOW_NAME });
+		(f.controller as unknown as { applyChrome(c: unknown): void }).applyChrome({ color: "#fafafa", symbolColor: "#111111" });
+		assert.equal(child.background, "#fafafa");
+		assert.deepEqual(child.overlay, { color: "#fafafa", symbolColor: "#111111" });
 	});
 
 	it("links inside the window open in the real browser and never navigate it", () => {
@@ -190,8 +205,8 @@ describe("answer window wiring", () => {
 		assert.ok(f.main.webContents.sent.some(([channel]) => channel === "lh:answer-window:closed"));
 		const again = f.controller.openRequest({ url: "about:blank", frameName: aw.ANSWER_WINDOW_NAME });
 		assert.equal(again?.action, "allow");
-		assert.deepEqual({ ...again!.overrideBrowserWindowOptions, title: undefined, minWidth: undefined, minHeight: undefined, autoHideMenuBar: undefined, backgroundColor: undefined, show: undefined },
-			{ x: 300, y: 200, width: 700, height: 500, title: undefined, minWidth: undefined, minHeight: undefined, autoHideMenuBar: undefined, backgroundColor: undefined, show: undefined });
+		assert.deepEqual({ ...again!.overrideBrowserWindowOptions, title: undefined, minWidth: undefined, minHeight: undefined, autoHideMenuBar: undefined, backgroundColor: undefined, titleBarStyle: undefined, titleBarOverlay: undefined, show: undefined },
+			{ x: 300, y: 200, width: 700, height: 500, title: undefined, minWidth: undefined, minHeight: undefined, autoHideMenuBar: undefined, backgroundColor: undefined, titleBarStyle: undefined, titleBarOverlay: undefined, show: undefined });
 	});
 
 	it("follows the app zoom and closes with the app window or its reload", () => {

@@ -72,6 +72,7 @@ function applyChrome(win) {
 	win.setBackgroundColor(colors.color);
 	// Only app windows have the overlay; the answer window has a native frame.
 	if (process.platform !== "darwin" && trustedAppWindows.has(win)) win.setTitleBarOverlay(colors);
+	answerWindows.get(win)?.applyChrome(colors);
 }
 
 /** The packaged standalone server (extraResources → Resources/server).
@@ -465,7 +466,7 @@ function createWindow(url, beforeLoad) {
 	const answerWindow = attachAnswerWindow(win, {
 		BrowserWindow, screen, ipcMain, Menu, attachContextMenu, openExternalLink,
 		profileDir: app.getPath("userData"),
-		backgroundColor: () => chromeColors(appearance).color,
+		chrome: () => chromeColors(appearance),
 		zoomKey: (key) => {
 			if (key === "=" || key === "+") zoomStep(win, +1);
 			else if (key === "-") zoomStep(win, -1);
