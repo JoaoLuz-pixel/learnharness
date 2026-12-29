@@ -35,6 +35,7 @@
  * never checks answer validity, only focus honesty.
  */
 
+import { forEachAppWindow } from "./app-windows";
 import { useEffect, useRef, type RefObject } from "react";
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
@@ -80,7 +81,9 @@ export function useEnterSubmits(submit: () => void, scopeRef?: RefObject<HTMLEle
 			e.preventDefault();
 			submitRef.current();
 		};
-		window.addEventListener("keydown", onKey);
-		return () => window.removeEventListener("keydown", onKey);
+		return forEachAppWindow((win) => {
+			win.addEventListener("keydown", onKey);
+			return () => win.removeEventListener("keydown", onKey);
+		});
 	}, [controller, scopeRef]);
 }

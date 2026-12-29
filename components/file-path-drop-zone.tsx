@@ -1,5 +1,6 @@
 "use client";
 
+import { activeElementFor } from "./app-windows";
 import { useEffect, useRef, useState } from "react";
 import { FileSymlinkIcon, XIcon } from "lucide-react";
 import { directoryReferencePath, quoteFilePath } from "@/src/core";
@@ -126,7 +127,7 @@ export function FilePathDropZone({ children, className, onContentRoot }: {
 					setNotice("No local file paths were available. Drop existing files or folders from your computer.");
 					return;
 				}
-				const focused = document.activeElement?.closest<HTMLElement>("[data-file-path-input]");
+				const focused = activeElementFor(event.currentTarget)?.closest<HTMLElement>("[data-file-path-input]");
 				if (focused && event.currentTarget.contains(focused)) {
 					focused.dispatchEvent(new CustomEvent(INSERT_FILE_PATHS_EVENT, { detail: paths }));
 				} else if (!appendToPrimaryInput(paths.map(quoteFilePath).join(" "))) {

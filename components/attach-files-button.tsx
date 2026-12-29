@@ -1,5 +1,6 @@
 "use client";
 
+import { activeElementFor, forEachAppWindow, windowFor } from "./app-windows";
 import { cloneElement, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactElement, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { PaperclipIcon } from "lucide-react";
@@ -105,17 +106,19 @@ export function AttachFilesButton({ editorRef, compact = false }: {
 		const popup = popupRef.current;
 		if (!button || !popup) return;
 		const composer = button.closest<HTMLElement>("[data-attachment-composer]") ?? button;
+		// The window the button lives in (the detached answer window too).
+		const view = windowFor(button);
 		const place = () => {
 			setPlacement(attachmentPopupPlacement(button.getBoundingClientRect(), composer.getBoundingClientRect(),
-				popup.getBoundingClientRect().width, { width: window.innerWidth, height: window.innerHeight }));
+				popup.getBoundingClientRect().width, { width: view.innerWidth, height: view.innerHeight }));
 		};
 		place();
 		const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
 		observer?.observe(composer);
 		observer?.observe(popup);
-		window.addEventListener("scroll", place, true);
-		window.addEventListener("resize", place);
-		return () => { observer?.disconnect(); window.removeEventListener("scroll", place, true); window.removeEventListener("resize", place); };
+		view.addEventListener("scroll", place, true);
+		view.addEventListener("resize", place);
+		return () => { observer?.disconnect(); view.removeEventListener("scroll", place, true); view.removeEventListener("resize", place); };
 	}, [open, notice]);
 	useEffect(() => { if (open && positioned && isInteractionScopeEligible(popupRef.current, controller)) popupRef.current?.querySelector<HTMLButtonElement>("button")?.focus(); }, [open, positioned, controller]);
 	useEffect(() => {
@@ -125,8 +128,10 @@ export function AttachFilesButton({ editorRef, compact = false }: {
 				setOpen(false); setNotice("");
 			}
 		};
-		document.addEventListener("pointerdown", dismissOutside);
-		return () => document.removeEventListener("pointerdown", dismissOutside);
+		return forEachAppWindow((win) => {
+			win.document.addEventListener("pointerdown", dismissOutside);
+			return () => win.document.removeEventListener("pointerdown", dismissOutside);
+		});
 	}, [open, notice, controller]);
 	const chooseFolder = async () => {
 		if (choosingFolder.current) return;
@@ -182,7 +187,7 @@ export function AttachFilesButton({ editorRef, compact = false }: {
 				className={open ? "w-max rounded-lg border bg-card p-1 shadow-lg" : "w-64 rounded-lg border bg-card p-2 text-xs text-muted-foreground shadow-lg"}
 				onKeyDown={(event) => {
 					const buttons = Array.from(popupRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? []);
-					const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+					const index = buttons.indexOf(activeElementFor(popupRef.current) as HTMLButtonElement);
 					const next = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : event.key === "ArrowDown" ? (index + 1) % buttons.length : event.key === "ArrowUp" ? (index - 1 + buttons.length) % buttons.length : -1;
 					if (next >= 0) { event.preventDefault(); buttons[next]?.focus(); }
 				}}>

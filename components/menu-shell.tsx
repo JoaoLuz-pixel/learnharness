@@ -1,5 +1,6 @@
 "use client";
 
+import { activeElementFor } from "./app-windows";
 import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { computePopupPlacement, popupAnchorRect, useAnchoredPlacement, type PopupAlign, type PopupPlacement, type PopupSide } from "./anchored-popup-placement";
 import { createPortal } from "react-dom";
@@ -174,7 +175,7 @@ export function MenuShell({
 			return;
 		}
 		const delta = key === "ArrowDown" ? 1 : -1;
-		const idx = buttons.findIndex((b) => b === document.activeElement);
+		const idx = buttons.findIndex((b) => b === activeElementFor(b));
 		// From the body (nothing focused yet): ArrowDown enters at the FIRST
 		// option, ArrowUp at the last — the native-select convention.
 		const base = idx === -1 ? (delta > 0 ? -1 : 0) : idx;

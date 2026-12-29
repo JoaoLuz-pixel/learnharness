@@ -1,5 +1,6 @@
 "use client";
 
+import { forEachAppWindow } from "./app-windows";
 import { AttachFilesButton } from "./attach-files-button";
 import { attachmentBoxProps, pasteAttachmentProps } from "./attachment-box";
 import { StagedImageStrip, type StagedImages } from "./staged-images";
@@ -769,12 +770,15 @@ function QuestionDockForm({
 				submit();
 			}
 		};
-		document.addEventListener("keydown", onKeyDown);
-		document.addEventListener("keyup", onKeyUp, true);
-		return () => {
-			document.removeEventListener("keydown", onKeyDown);
-			document.removeEventListener("keyup", onKeyUp, true);
-		};
+		return forEachAppWindow((win) => {
+			const doc = win.document;
+			doc.addEventListener("keydown", onKeyDown);
+			doc.addEventListener("keyup", onKeyUp, true);
+			return () => {
+				doc.removeEventListener("keydown", onKeyDown);
+				doc.removeEventListener("keyup", onKeyUp, true);
+			};
+		});
 	});
 
 	// Keep the walked row visible (the question area scrolls internally).

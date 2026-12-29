@@ -92,6 +92,14 @@ declare global {
 			openSubscriptionBrowser?: (action: string) => Promise<void>;
 			chatgpt?: ChatGPTControlBridge;
 			subscriptions?: NativeSubscriptionControlBridge;
+			/** The detached answer window's native side (electron/answer-window.cjs). */
+			answerWindow?: {
+				/** The main window's old dock spot in CSS px (viewport coordinates); null clears it. */
+				setDropZone: (rect: { x: number; y: number; width: number; height: number } | null) => void;
+				onHover: (cb: (hovering: boolean) => void) => () => void;
+				onDock: (cb: () => void) => () => void;
+				onClosed: (cb: () => void) => () => void;
+			};
 			/** Optional minimum viewport width in CSS pixels; no argument keeps the sidebar behavior. */
 			expandWindow: (minimumCssWidth?: number) => void;
 			/** Native chrome follows the active theme (theme wave): main sets

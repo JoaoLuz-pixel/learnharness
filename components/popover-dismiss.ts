@@ -1,4 +1,5 @@
 import { useEffect, type RefObject } from "react";
+import { forEachAppWindow } from "./app-windows";
 import { useInteractionLayer, useInteractionLayers, type CloseReason } from "./interaction-layers";
 
 /**
@@ -28,10 +29,10 @@ export function usePopoverDismiss(
 			const target = e.target as Node;
 			if (rootRef.current && !rootRef.current.contains(target) && !insideRef?.current?.contains(target)) close("outside");
 		};
-		document.addEventListener("pointerdown", onPointerDown);
-		return () => {
-			document.removeEventListener("pointerdown", onPointerDown);
-		};
+		return forEachAppWindow((win) => {
+			win.document.addEventListener("pointerdown", onPointerDown);
+			return () => win.document.removeEventListener("pointerdown", onPointerDown);
+		});
 	}, [open, close, rootRef, panel, insideRef, controller]);
 	return layer;
 }

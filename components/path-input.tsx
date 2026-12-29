@@ -1,5 +1,6 @@
 "use client";
 
+import { activeElementFor, forEachAppWindow } from "./app-windows";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { FilePathChip } from "./file-path-chip";
@@ -95,7 +96,7 @@ export const PathInput = React.forwardRef<HTMLDivElement, PathInputProps>(functi
 		const history = new PathInputHistory();
 
 		function remember() {
-			if (document.activeElement !== root) return;
+			if (activeElementFor(root) !== root) return;
 			const selection = readPathSelection(root);
 			if (selection) saved = selection;
 		}
@@ -134,7 +135,7 @@ export const PathInput = React.forwardRef<HTMLDivElement, PathInputProps>(functi
 				const empty = current.length === 0 ? "true" : "false";
 				if (root.dataset.empty !== empty) root.dataset.empty = empty;
 			} else {
-				paint(next.selection, document.activeElement === root);
+				paint(next.selection, activeElementFor(root) === root);
 			}
 			if (changed && notify) callbacks.current.onValueChange(current);
 		}
@@ -347,7 +348,7 @@ export const PathInput = React.forwardRef<HTMLDivElement, PathInputProps>(functi
 				const dictationAppend = !!next && (!current || (next.startsWith(`${trimmed} `) && next.length > trimmed.length + 1));
 				if (dictationAppend || (next && next.startsWith(current))) history.push(previous);
 				else history.reset();
-				const focused = document.activeElement === root;
+				const focused = activeElementFor(root) === root;
 				appendCaretOnFocus = dictationAppend && !focused;
 				const selection = saved.anchor === current.length && saved.focus === current.length
 					? { anchor: next.length, focus: next.length } : clampPathSelection(next, saved);
@@ -370,7 +371,11 @@ export const PathInput = React.forwardRef<HTMLDivElement, PathInputProps>(functi
 		root.addEventListener("cut", copy);
 		root.addEventListener("compositionstart", startComposition);
 		root.addEventListener("compositionend", endComposition);
-		document.addEventListener("selectionchange", remember);
+		// Both app windows: the field may move to the detached answer window.
+		const offSelection = forEachAppWindow((win) => {
+			win.document.addEventListener("selectionchange", remember);
+			return () => win.document.removeEventListener("selectionchange", remember);
+		});
 		return () => {
 			mounted = false;
 			composing.current = false;
@@ -388,7 +393,7 @@ export const PathInput = React.forwardRef<HTMLDivElement, PathInputProps>(functi
 			root.removeEventListener("cut", copy);
 			root.removeEventListener("compositionstart", startComposition);
 			root.removeEventListener("compositionend", endComposition);
-			document.removeEventListener("selectionchange", remember);
+			offSelection();
 		};
 	}, []);
 

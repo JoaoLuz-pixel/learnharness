@@ -5,6 +5,7 @@ import {
 	useSyncExternalStore, type ReactNode, type RefObject,
 } from "react";
 
+import { focusedElement, forEachAppWindow } from "./app-windows";
 import { capturePluginQuestionKey, composingQuestionKey, pluginQuestionKeySuppressed } from "./plugin-question-keys";
 import { claimEditorTab } from "./plugin-editor-tab";
 
@@ -344,7 +345,7 @@ export function createInteractionLayers() {
 			return "closed";
 		},
 		beginOpening(opener?: HTMLElement | null): OpeningIntent {
-			const current = typeof document === "undefined" ? null : document.activeElement;
+			const current = focusedElement();
 			const invokingElement = opener === undefined && current?.nodeType === 1 ? current as HTMLElement : opener;
 			return { generation, sequence: ++intentSequence, opener: invokingElement ?? null };
 		},
@@ -354,7 +355,7 @@ export function createInteractionLayers() {
 		},
 		reserveOpening(slot: string, options: { opener?: HTMLElement | null; allowInitialMount?: () => boolean; onRevoke: () => void }): OpeningLease | null {
 			const previous = slots.get(slot);
-			const current = typeof document === "undefined" ? null : document.activeElement;
+			const current = focusedElement();
 			const opener = options.opener === undefined && current?.nodeType === 1 ? current as HTMLElement : options.opener ?? null;
 			const sequence = ++reservationSequence;
 			slotRequests.set(slot, sequence);
@@ -485,14 +486,18 @@ export function InteractionLayersProvider({ children }: { children: ReactNode })
 		const bubble = (event: KeyboardEvent) => { if (event.key === "Escape") controller.dispatchEscape(event); };
 		const focus = () => controller.observeFocus();
 		// Capture observes original ownership. Native Tab prevention never stops propagation.
-		window.addEventListener("keydown", capture, true);
-		document.addEventListener("keydown", bubble);
-		document.addEventListener("focusin", focus, true);
-		return () => {
-			window.removeEventListener("keydown", capture, true);
-			document.removeEventListener("keydown", bubble);
-			document.removeEventListener("focusin", focus, true);
-		};
+		// Both app windows: the detached answer window (components/app-windows.ts) too.
+		return forEachAppWindow((win) => {
+			const doc = win.document;
+			win.addEventListener("keydown", capture, true);
+			doc.addEventListener("keydown", bubble);
+			doc.addEventListener("focusin", focus, true);
+			return () => {
+				win.removeEventListener("keydown", capture, true);
+				doc.removeEventListener("keydown", bubble);
+				doc.removeEventListener("focusin", focus, true);
+			};
+		});
 	}, [controller]);
 	return <LayersContext.Provider value={controller}>{children}</LayersContext.Provider>;
 }

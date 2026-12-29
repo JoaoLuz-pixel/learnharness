@@ -22,6 +22,7 @@
  * are consumed earlier, in capture.
  */
 
+import { forEachAppWindow } from "./app-windows";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { HostDialog } from "@/components/host-dialog";
 import { useOptionalInteractionLayers } from "@/components/interaction-layers";
@@ -86,14 +87,16 @@ export function KeyboardShortcuts() {
 		};
 		// Claim only repeats of a press already handled in bubble. Capture
 		// keeps them from the new focus target and the parent layer's keys.
-		window.addEventListener("keydown", onPress, true);
-		window.addEventListener("keyup", onRelease, true);
-		window.addEventListener("blur", releaseClosePress);
-		return () => {
-			window.removeEventListener("keydown", onPress, true);
-			window.removeEventListener("keyup", onRelease, true);
-			window.removeEventListener("blur", releaseClosePress);
-		};
+		return forEachAppWindow((win) => {
+			win.addEventListener("keydown", onPress, true);
+			win.addEventListener("keyup", onRelease, true);
+			win.addEventListener("blur", releaseClosePress);
+			return () => {
+				win.removeEventListener("keydown", onPress, true);
+				win.removeEventListener("keyup", onRelease, true);
+				win.removeEventListener("blur", releaseClosePress);
+			};
+		});
 	}, []);
 
 	useEffect(() => {
@@ -229,8 +232,11 @@ export function KeyboardShortcuts() {
 					window.dispatchEvent(new CustomEvent(kbdEventForAction(action)));
 			}
 		};
-		window.addEventListener("keydown", onKeyDown);
-		return () => window.removeEventListener("keydown", onKeyDown);
+		// Both app windows: shortcuts work in the detached answer window too.
+		return forEachAppWindow((win) => {
+			win.addEventListener("keydown", onKeyDown);
+			return () => win.removeEventListener("keydown", onKeyDown);
+		});
 	}, [controller, manager]);
 
 	return <CheatSheet open={cheatOpen} onClose={() => setCheatOpen(false)} />;

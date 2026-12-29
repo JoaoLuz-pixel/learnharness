@@ -1,5 +1,6 @@
 "use client";
 
+import { forEachAppWindow } from "./app-windows";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChatSettings, ModelCatalogEntry, ModelCatalogResponse, ModelsSettings, UserSettings } from "@/src/core";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
@@ -133,10 +134,10 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 				setOpen(null);
 			}
 		};
-		document.addEventListener("pointerdown", onPointerDown);
-		return () => {
-			document.removeEventListener("pointerdown", onPointerDown);
-		};
+		return forEachAppWindow((win) => {
+			win.document.addEventListener("pointerdown", onPointerDown);
+			return () => win.document.removeEventListener("pointerdown", onPointerDown);
+		});
 	}, [open, interactions]);
 
 	// One write seam: composeSlotModel preserves the cheap/vision siblings

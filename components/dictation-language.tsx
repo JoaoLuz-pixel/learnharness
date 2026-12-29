@@ -1,5 +1,6 @@
 "use client";
 
+import { forEachAppWindow } from "./app-windows";
 import { useEffect, useRef, useState } from "react";
 import { BATCH_DICTATION_LANGUAGES, DICTATION_LANGUAGES, batchDictationLanguageHint, type DictationLanguage } from "@/src/core";
 import { MenuShell } from "@/components/menu-shell";
@@ -49,8 +50,10 @@ function DictationLanguagePicker({ preference, disabled, batch }: {
 			if (target instanceof Element && target.closest('[data-testid="dictation-language-menu"]')) return;
 			if (!triggerRef.current?.contains(target)) setOpen(false);
 		};
-		document.addEventListener("pointerdown", onPointerDown);
-		return () => document.removeEventListener("pointerdown", onPointerDown);
+		return forEachAppWindow((win) => {
+			win.document.addEventListener("pointerdown", onPointerDown);
+			return () => win.document.removeEventListener("pointerdown", onPointerDown);
+		});
 	}, [open, interactions]);
 	const pick = async (code: DictationLanguage) => {
 		if (disabled || saving || language === undefined) return;

@@ -1,5 +1,6 @@
 "use client";
 
+import { activeElementFor } from "./app-windows";
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type RefObject } from "react";
 import type { ChatInput } from "@/src/core";
 import { pluginQuestionOccurrenceKey, type PluginQuestionSnapshot } from "@/src/core";
@@ -118,7 +119,7 @@ export function PluginQuestionDockContent({ viewReader, widthPreference, snapsho
 		key: key => current.current.registration && leaseRegistration.current === current.current.registration && leaseKey.current === keyOf(current.current.snapshot) ? lease.current?.key(key) ?? "pass" : "pass",
 		submit: () => { void latestSubmit.current(); },
 		cycle: key => {
-			const active = document.activeElement;
+			const active = activeElementFor(root.current);
 			const hasReading = current.current.snapshot.variant === "teach" && current.current.snapshot.input.type === "check";
 			const chain = [
 				...(hasReading && readingRef.current ? [{ contains: () => readingRef.current === active || !!readingRef.current?.contains(active), focus: () => readingRef.current?.focus() }] : []),

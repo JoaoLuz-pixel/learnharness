@@ -96,6 +96,26 @@ contextBridge.exposeInMainWorld("lh", {
 			return () => ipcRenderer.removeListener("lh:subscriptions:changed", listener);
 		},
 	},
+	// The detached answer window (electron/answer-window.cjs). The renderer
+	// opens it itself (window.open); main only places it and reports drags.
+	answerWindow: {
+		setDropZone: (rect) => ipcRenderer.send("lh:answer-window:drop-zone", rect ?? null),
+		onHover: (cb) => {
+			const listener = (_event, hovering) => cb(hovering === true);
+			ipcRenderer.on("lh:answer-window:hover", listener);
+			return () => ipcRenderer.removeListener("lh:answer-window:hover", listener);
+		},
+		onDock: (cb) => {
+			const listener = () => cb();
+			ipcRenderer.on("lh:answer-window:dock", listener);
+			return () => ipcRenderer.removeListener("lh:answer-window:dock", listener);
+		},
+		onClosed: (cb) => {
+			const listener = () => cb();
+			ipcRenderer.on("lh:answer-window:closed", listener);
+			return () => ipcRenderer.removeListener("lh:answer-window:closed", listener);
+		},
+	},
 	expandWindow: (minimumCssWidth) => minimumCssWidth === undefined ? ipcRenderer.send("lh:expand-window") : ipcRenderer.send("lh:expand-window", minimumCssWidth),
 	setAppearance: (a) => ipcRenderer.send("lh:appearance", a),
 	onZoom: (cb) => {

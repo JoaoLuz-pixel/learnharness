@@ -1,5 +1,6 @@
 "use client";
 
+import { activeElementFor } from "./app-windows";
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { clonePluginQuestionJson, freezePluginQuestionValue, pluginQuestionOccurrenceKey,
   type ChatInput, type PluginProblemSnapshot, type PluginProblemMountContext, type PluginSubmissionOccurrence } from "@/src/core";
@@ -111,7 +112,7 @@ export function PluginProblemDockContent(props: PluginProblemDockProps & { regis
     submit: () => { void latestSubmit.current(); },
     cycle() {
       const thinking = root.current?.querySelector<HTMLElement>('[data-testid="practice-thinking-field"] [data-file-path-input]');
-      if (editor.current?.contains(document.activeElement)) thinking?.focus(); else lease.current?.focus();
+      if (editor.current?.contains(activeElementFor(editor.current))) thinking?.focus(); else lease.current?.focus();
     },
   }), [controller]);
   const canSubmit = ready && reconciliation === "ready" && available && !!registration && owner.current === registration && ownerKey.current === key && !failed && !!lease.current?.ready && draft.submission.status === "ready" && !submitting;

@@ -28,6 +28,7 @@ const { app, BrowserWindow, Menu, Tray, nativeImage, ipcMain, nativeTheme, sessi
 const { expandAppWindow } = require("./window-expansion.cjs");
 const { pickAttachmentPath } = require("./attachment-picker.cjs");
 const { attachContextMenu } = require("./context-menu.cjs");
+const { attachAnswerWindow } = require("./answer-window.cjs");
 const { createChatGPT, fileStore } = require("./chatgpt.cjs");
 const { attachChatGPTChild, trustedSender, chatGPTControl } = require("./chatgpt-ipc.cjs");
 const { createSubscriptions, loadSubscriptionSDK } = require("./subscriptions.cjs");
@@ -69,7 +70,8 @@ function applyChrome(win) {
 	if (win.isDestroyed()) return;
 	const colors = chromeColors(appearance);
 	win.setBackgroundColor(colors.color);
-	if (process.platform !== "darwin") win.setTitleBarOverlay(colors);
+	// Only app windows have the overlay; the answer window has a native frame.
+	if (process.platform !== "darwin" && trustedAppWindows.has(win)) win.setTitleBarOverlay(colors);
 }
 
 /** The packaged standalone server (extraResources → Resources/server).
@@ -142,7 +144,7 @@ if (process.argv.includes("--browser-service")) {
 		app.quit();
 	} else {
 		app.on("second-instance", () => {
-			const win = BrowserWindow.getAllWindows()[0];
+			const win = appWindow();
 			if (win) {
 				if (win.isMinimized()) win.restore();
 				win.focus();
@@ -161,6 +163,13 @@ let subscriptionChild = null;
 let desktopAPISecret = null;
 let reopenWindow = null;
 const trustedAppWindows = new Set();
+/** Each app window's detached answer window controller (answer-window.cjs). */
+const answerWindows = new Map();
+/** The app window menus act on: the first app window (never an answer window). */
+function appWindow() {
+	const windows = BrowserWindow.getAllWindows();
+	return windows.find((w) => trustedAppWindows.has(w)) ?? windows[0];
+}
 let syncChild = null;
 
 /* DEVICE SYNC HOST (owner, 2026-11-28): while "Host sync on this device" is
@@ -451,8 +460,25 @@ function createWindow(url, beforeLoad) {
 			openExternalLink(target);
 		}
 	});
-	win.webContents.setWindowOpenHandler(({ url: target }) => {
-		openExternalLink(target);
+	// The detached answer window (answer-window.cjs) is the one window.open
+	// this app allows; every other request still goes to the real browser.
+	const answerWindow = attachAnswerWindow(win, {
+		BrowserWindow, screen, ipcMain, Menu, attachContextMenu, openExternalLink,
+		profileDir: app.getPath("userData"),
+		backgroundColor: () => chromeColors(appearance).color,
+		zoomKey: (key) => {
+			if (key === "=" || key === "+") zoomStep(win, +1);
+			else if (key === "-") zoomStep(win, -1);
+			else applyZoom(win, 1);
+		},
+	});
+	answerWindows.set(win, answerWindow);
+	win.once("closed", () => answerWindows.delete(win));
+	win.once("close", () => answerWindow.close());
+	win.webContents.setWindowOpenHandler((details) => {
+		const answer = answerWindow.openRequest(details);
+		if (answer) return answer;
+		openExternalLink(details.url);
 		return { action: "deny" };
 	});
 	attachContextMenu(win, { Menu });
@@ -651,7 +677,7 @@ function setupAutoUpdater() {
  * request until React subscribes, including when all macOS windows closed. */
 function checkForUpdatesFromMenu() {
 	try {
-		const win = BrowserWindow.getAllWindows()[0] ?? reopenWindow?.();
+		const win = appWindow() ?? reopenWindow?.();
 		if (win) {
 			if (win.isMinimized()) win.restore();
 			win.focus();
@@ -680,6 +706,7 @@ function applyZoom(win, factor) {
 	factor = Math.min(2, Math.max(0.75, factor)); // ladder clamps; ⌘0 = 1
 	win.webContents.setZoomFactor(factor);
 	win.webContents.send("lh:zoom", factor);
+	answerWindows.get(win)?.setZoom(factor);
 }
 
 /** macOS needs an application menu with the Edit roles — without one,
@@ -713,17 +740,17 @@ function installMenu() {
 				{
 					label: "Actual Size",
 					accelerator: "CommandOrControl+0",
-					click: () => applyZoom(BrowserWindow.getAllWindows()[0], 1),
+					click: () => applyZoom(appWindow(), 1),
 				},
 				{
 					label: "Zoom In",
 					accelerator: "CommandOrControl+Plus",
-					click: () => zoomStep(BrowserWindow.getAllWindows()[0], +1),
+					click: () => zoomStep(appWindow(), +1),
 				},
 				{
 					label: "Zoom Out",
 					accelerator: "CommandOrControl+-",
-					click: () => zoomStep(BrowserWindow.getAllWindows()[0], -1),
+					click: () => zoomStep(appWindow(), -1),
 				},
 				{ type: "separator" },
 				{ role: "togglefullscreen" },
@@ -913,6 +940,12 @@ async function main() {
 	// The renderer's first paint can race did-finish-load — it asks for
 	// the current factor itself (mirrors "lh:zoom" pushes).
 	ipcMain.handle("lh:zoom:get", (event) => BrowserWindow.fromWebContents(event.sender)?.webContents.getZoomFactor() ?? 1);
+	// The detached answer window's drop spot (answer-window.cjs), per app window.
+	ipcMain.on("lh:answer-window:drop-zone", (event, rect) => {
+		const win = BrowserWindow.fromWebContents(event.sender);
+		if (!trustedAppWindows.has(win) || !trustedSender(event, new URL(url).origin, BrowserWindow)) return;
+		answerWindows.get(win)?.setDropZone(rect);
+	});
 	ipcMain.on("lh:expand-window", (event, minimumCssWidth) => expandAppWindow(event, minimumCssWidth, {
 		BrowserWindow, screen, trustedAppWindows, origin: new URL(url).origin, sidebarThreshold: SIDEBAR_AUTOCLOSE,
 	}));

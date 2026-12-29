@@ -1,5 +1,6 @@
 "use client";
 
+import { focusedElement } from "./app-windows";
 import { isInteractionElementVisible, type InteractionLayersController } from "./interaction-layers";
 
 const FOREGROUND_ROOTS = '[data-lh-menu], [data-radix-popper-content-wrapper], [role="menu"], [role="dialog"], [data-testid="cheat-sheet"], [data-testid="chain-table-overlay"], [data-testid="mermaid-overlay"], [data-testid="plan-popup"]';
@@ -84,7 +85,7 @@ export function dispatchFocusedPluginShortcut(action: string, controller?: Inter
 	};
 	const key = Object.hasOwn(keys, action) ? keys[action] : undefined;
 	if (!key || typeof document === "undefined") return false;
-	const focused = document.activeElement;
+	const focused = focusedElement();
 	if (!focused) return false;
 	const popupOriginAction = action === "open-model-picker" || action === "cycle-thinking";
 	const eligible = (root: HTMLElement) => popupOriginAction
