@@ -57,6 +57,8 @@ As required by section 5(a) of the AGPL-3.0, this fork states that it modifies t
 | 2026-12-29 | (release) | Version 0.9.2. |
 | 2026-12-29 | (this release) | Answer window: no native title bar (like the main window, the OS buttons stay at the top right and a top strip drags it), and the editor sits right under the question instead of being pushed down by a large gap. |
 | 2026-12-29 | (release) | Version 0.9.3. |
+| 2026-12-31 | (this release) | Answer window: only the answer box (question, plugin editor, "Your thinking"/"Your answer", Submit) moves into it; "Thinking while reading" and the dictation/model bar always stay in the main window, with no gap between them while the box is out (its spot opens, outlined, only while the window is dragged over it). Between questions the chat box stays in the main window and the answer window waits for the next question. The pop-out icon shows only while the answer box is open (not folded); in its own window the box is always fully open, including a folded question that arrives while the window is open. |
+| 2026-12-31 | (release) | Version 0.9.4. |
 
 The complete history, with every file changed, is in this repository's commit log: <https://github.com/JoaoLuz-pixel/learnharness/commits/main>.
 

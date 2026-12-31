@@ -82,8 +82,7 @@ import { PlanMarginalia, planExists } from "@/components/plan-window";
 import { MermaidOverlay, SessionMermaidContext, type SessionImage } from "@/components/session-overlay";
 import { AbortTurnDialog, type AbortMode } from "@/components/abort-turn-dialog";
 import { ArrowRightIcon, DumbbellIcon, MessageCircleQuestionIcon, NotebookPen, PlusIcon, SquareArrowDownLeftIcon, SquareArrowOutUpRightIcon, WaypointsIcon } from "lucide-react";
-import { canDetachAnswer, detachAnswer, getAnswerDropHover, getDetachedAnswerWindow, reattachAnswer, registerDockHost, subscribeAnswerDropHover, subscribeDetachedAnswerWindow } from "@/components/answer-window";
-import { forEachAppWindow } from "@/components/app-windows";
+import { canDetachAnswer, detachAnswer, getAnswerDropHover, getDetachedAnswerWindow, reattachAnswer, registerDockHost, setAnswerOwned, subscribeAnswerDropHover, subscribeDetachedAnswerWindow } from "@/components/answer-window";
 import type { PlanBlockData } from "@/src/core";
 import { QuestionDock } from "@/components/question-dock";
 import { PluginQuestionDockContent } from "./plugin-question-dock";
@@ -2746,10 +2745,9 @@ function TranscriptElementReporter({ onElement }: { onElement: (element: HTMLEle
 /** Host-only composition/test seam; never part of the plugin SDK. */
 /** The detach control's availability never changes after load. */
 const noAnswerWindowSubscribe = () => () => {};
-/** The transcript tail kept while the dock lives in the answer window. */
-const DETACHED_RESERVE = 24;
-/** The drop spot's height when the dock's own height is unknown. */
+/** The drop spot's height bounds (the answer box's last docked height, clamped). */
 const MIN_DROP_SPOT_H = 120;
+const MAX_DROP_SPOT_H = 320;
 
 export function DockOverlay({
 	viewReader, viewTargets, unavailableOccurrence, statsPortalHostRef,
@@ -2895,27 +2893,32 @@ export function DockOverlay({
 	// revealed, the normal collapse machine rules apply untouched.
 	const [revealed, setRevealed] = useState(false);
 	const revealPending = requiresReveal && !revealed;
-	// DETACHED ANSWER WINDOW (fork, 2026-12-29): desktop only. The dock's
-	// block renders through a portal into a stable host node that moves
-	// between this overlay and the answer window (components/answer-window.ts),
-	// so detaching never remounts the dock. Detached, the dock never folds:
-	// scrolling the transcript is no longer "leaving" the answer.
+	// DETACHED ANSWER WINDOW (fork, 2026-12-29; answer box only, 2026-12-31):
+	// desktop only. The answer box (the shell) renders through a portal into
+	// a stable host node that moves between its slot in this dock and the
+	// answer window (components/answer-window.ts), so it never remounts.
+	// "Thinking while reading" and the dictation/model bar always stay here.
+	// The box is out only while a question or problem owns it; between
+	// questions the chat box stays here and the window waits. Out, the box
+	// never folds and is always fully open (revealed).
+	const ownsDock = !!pending || !!pluginQuestion || unreadablePlugin || !!practice;
 	const portalable = useSyncExternalStore(noAnswerWindowSubscribe, canDetachAnswer, () => false);
 	const detachedWindow = useSyncExternalStore(subscribeDetachedAnswerWindow, getDetachedAnswerWindow, () => null);
-	const detached = portalable && !!detachedWindow;
+	const detached = portalable && !!detachedWindow && ownsDock;
 	const detachedRef = useRef(detached);
 	detachedRef.current = detached;
 	const dropHover = useSyncExternalStore(subscribeAnswerDropHover, getAnswerDropHover, () => false);
+	const slotElRef = useRef<HTMLDivElement | null>(null);
 	const [dockHost] = useState(() => (typeof document === "undefined" ? null : document.createElement("div")));
 	const dockSlotRef = useCallback((slot: HTMLDivElement | null) => {
+		slotElRef.current = slot;
 		if (!slot || !dockHost) return;
 		return registerDockHost(dockHost, slot);
 	}, [dockHost]);
-	const expanded = expandedState || (detached && !revealPending);
+	const expanded = expandedState || detached;
 
 	const pendingId = pluginQuestion ? pluginQuestionOccurrenceKey(pluginQuestion.occurrence) : unreadablePlugin ? "unreadable-plugin-question" : pending?.key ?? null;
 	const readingInputRef = useRef<HTMLDivElement>(null);
-	const ownsDock = !!pending || !!pluginQuestion || unreadablePlugin || !!practice;
 	const initialPendingRef = useRef(pendingId);
 	// Stable reader objects with `changed` from the start (React's development
 	// server renderer seals useRef objects, so assigning `changed` onto refs
@@ -3052,14 +3055,7 @@ export function DockOverlay({
 		measure();
 		const ro = new ResizeObserver(measure);
 		ro.observe(block);
-		// The answer window's resizes (its layout is not this document's).
-		const offWindows = forEachAppWindow((win) => {
-			if (win === window) return;
-			measure();
-			win.addEventListener("resize", measure);
-			return () => win.removeEventListener("resize", measure);
-		});
-		return () => { ro.disconnect(); offWindows(); };
+		return () => ro.disconnect();
 	}, []);
 
 	// Native questions solve their own layout; a plugin editor can instead
@@ -3103,7 +3099,8 @@ export function DockOverlay({
 	const pluginW = widthPreference.adapt && pluginAvailableForWidth && pluginWidth?.owner === widthOwner
 		? Math.min(containerMax, pluginWidth.width + geometry.chrome + 2 * rem) : 0;
 	const preferredW = Math.max(nativeW, pluginW);
-	const adaptedW = expanded && !revealPending && preferredW > DOCK_W ? preferredW : null;
+	// Out in its own window the box fills that window: the dock here keeps its base width.
+	const adaptedW = !detached && expanded && !revealPending && preferredW > DOCK_W ? preferredW : null;
 	const dockW = Math.min(adaptedW ?? DOCK_W, blockW || Infinity);
 	const flankW = Math.round(blockW / 2 - dockW / 2 - 2 * MARGIN_GAP);
 	const dockRef = useRef<HTMLDivElement>(null);
@@ -3122,8 +3119,6 @@ export function DockOverlay({
 		previousOwner.current = ownsDock;
 	}, [ownsDock]);
 	const offer = useCallback((blockH: number) => {
-		// Detached, the transcript keeps only a small tail (set on detach below).
-		if (detachedRef.current) return;
 		const next = blockH + GRADIENT_H;
 		const prev = reserveRef.current;
 		if (next <= prev + 0.5 && pendingRef.current) return;
@@ -3137,37 +3132,62 @@ export function DockOverlay({
 		onReserve(next, exitFloor);
 	}, [onReserve, scrollRef]);
 
-	// Detaching gives the transcript back the dock's space without moving
-	// what the learner is reading (the same floor an exiting dock uses);
-	// reattaching re-measures through useDockHeight and opens the dock.
+	// The box's spot here follows whether it is out (the host moves in the
+	// answer-window module; layout effects run in order, so this one comes
+	// before the measurements below).
+	useIsoLayoutEffect(() => { setAnswerOwned(ownsDock); }, [ownsDock]);
+	useIsoLayoutEffect(() => () => setAnswerOwned(false), []);
+
+	// Detaching gives the transcript back the box's space without moving
+	// what the learner is reading (the same floor an exiting dock uses): the
+	// reserve drops to what stays here ("Thinking while reading" and the
+	// bar). Reattaching re-measures through useDockHeight and opens the box.
+	const lastShellHRef = useRef(0);
 	const [dropSpotH, setDropSpotH] = useState(MIN_DROP_SPOT_H);
 	const wasDetached = useRef(detached);
 	useIsoLayoutEffect(() => {
 		if (wasDetached.current === detached) return;
 		wasDetached.current = detached;
 		if (!detached) {
-			if (!revealPending) setExpanded(true);
+			setExpanded(true);
 			return;
 		}
+		setDropSpotH(Math.min(MAX_DROP_SPOT_H, Math.max(MIN_DROP_SPOT_H, Math.round(lastShellHRef.current || MIN_DROP_SPOT_H))));
 		const scroll = scrollRef.current;
 		const exitFloor = scroll && scroll.scrollTop > 0 ? Math.ceil(scroll.scrollTop + scroll.clientHeight) : undefined;
-		setDropSpotH(Math.max(MIN_DROP_SPOT_H, Math.round(reserveRef.current - GRADIENT_H)));
-		reserveRef.current = DETACHED_RESERVE;
-		onReserve(DETACHED_RESERVE, exitFloor);
+		const next = (blockRef.current?.getBoundingClientRect().height ?? 0) + GRADIENT_H;
+		reserveRef.current = next;
+		onReserve(next, exitFloor);
 	}, [detached]);
+	// Out in its own window the box is always fully open: a folded question
+	// arriving while the window is open is revealed there. (The pop-out icon
+	// shows only on an open box: owner, 2026-12-31.)
+	// Live dictation finishes first, into "Thinking while reading", as the
+	// reveal button does.
+	useEffect(() => {
+		if (!detached || !revealPending) return;
+		void finishDictation().then(() => {
+			setRevealed(true);
+			setExpanded(true);
+		}, () => {});
+	}, [detached, revealPending]);
 
-	// Drag-to-reattach: main tests the mouse pointer against the old dock
-	// spot — the bottom of this pane, the dock's usual width, centered.
+	// Drag-to-reattach: main tests the mouse pointer against the box's spot
+	// in this dock — between "Thinking while reading" and the bar, the
+	// dock's width. While hovered the spot opens upward (the dock is
+	// anchored at the bottom), so the bar's top edge stays the spot's base.
 	const overlayRef = useRef<HTMLDivElement>(null);
-	const dropSpotW = DOCK_W;
 	useEffect(() => {
 		const bridge = window.lh?.answerWindow;
 		const overlay = overlayRef.current;
 		if (!bridge || !detached || !overlay) return;
 		const send = () => {
-			const rect = overlay.getBoundingClientRect();
-			const width = Math.min(dropSpotW, rect.width);
-			bridge.setDropZone({ x: rect.left + (rect.width - width) / 2, y: rect.bottom - dropSpotH, width, height: dropSpotH });
+			const slot = slotElRef.current;
+			const dock = dockRef.current;
+			if (!slot || !dock) return;
+			const base = slot.getBoundingClientRect().bottom;
+			const box = dock.getBoundingClientRect();
+			bridge.setDropZone({ x: box.left, y: base - dropSpotH, width: box.width, height: dropSpotH });
 		};
 		send();
 		const ro = new ResizeObserver(send);
@@ -3178,7 +3198,7 @@ export function DockOverlay({
 			window.removeEventListener("resize", send);
 			bridge.setDropZone(null);
 		};
-	}, [detached, dropSpotH, dropSpotW]);
+	}, [detached, dropSpotH]);
 
 	// The overlay must not paint over the scroller's scrollbar (owner, scroll
 	// round 2): the scroller reserves symmetric gutters (scrollbar-gutter:
@@ -3241,7 +3261,7 @@ export function DockOverlay({
 		const root = blockRef.current;
 		const el = scrollRef.current;
 		if (!root || !el) return;
-		const onWheel = (e: WheelEvent) => { if (!detachedRef.current) forwardDockWheel(e, root, el); };
+		const onWheel = (e: WheelEvent) => forwardDockWheel(e, root, el);
 		root.addEventListener("wheel", onWheel, { passive: false });
 		return () => root.removeEventListener("wheel", onWheel);
 	}, [scrollRef]);
@@ -3373,6 +3393,10 @@ export function DockOverlay({
 	useIsoLayoutEffect(() => {
 		const el = shellRef.current;
 		if (!el) return;
+		// Out in the answer window the box fills that window: no morph, and
+		// the first layout back here appears at once (no stale "previous").
+		if (detached) { heightMorphRef.current?.dispose(); return; }
+		lastShellHRef.current = el.getBoundingClientRect().height;
 		// The private controller owns only this shell's height animation. Late
 		// child layout can retarget an opening over its remaining original time;
 		// closing and ordinary typing retain their existing behavior.
@@ -3382,57 +3406,20 @@ export function DockOverlay({
 	// measured its natural target at the final width; same duration/easing.
 	useIsoLayoutEffect(() => {
 		const el = dockRef.current;
-		// Detached, the dock fills its own window: no width morph.
-		if (el && !detached) widthMorphRef.current?.layout(el, adaptedW ?? DOCK_W, measureBlock);
+		if (el) widthMorphRef.current?.layout(el, adaptedW ?? DOCK_W, measureBlock);
 	});
 
-	const dockBlock = (
-			<div ref={blockRef} data-answer-detached={detached ? "" : undefined} className={detached ? "flex min-h-0 flex-1 flex-col bg-background p-3" : "relative bg-background pb-5"}>
-				<div ref={dockRef} data-dock-width={!detached ? adaptedW ?? undefined : undefined} className={detached ? "flex min-h-0 w-full flex-1 flex-col" : DOCK}
-					// In its own window the question area takes the window's free height
-					// (the answer form, the bar and the padding keep about 15rem). Set
-					// here, not on the block: useDockHeight owns the block's variable.
-					style={detached ? ({ "--dock-max-h": "calc(100dvh - 15rem)" } as React.CSSProperties) : adaptedW ? { maxWidth: adaptedW } : undefined}>
-					<div ref={viewportRef} data-dock-viewport="" className={detached ? "pointer-events-auto min-h-0 flex-1 overflow-y-auto" : "pointer-events-auto"}>
-					<div ref={bodyRef}>
-					{setupCta}
-					{reconciliation === "failed" && <div role="alert" className="mb-2 rounded-2xl border bg-card px-4 py-3 text-sm">Could not sync the saved session. <Button type="button" variant="ghost" onClick={onRetrySync}>Retry syncing</Button></div>}
-					{/* The queued-steer indicator (owner spec 2026-10-03): quiet
-					    one-liners above the shell - right-aligned to where its corner
-					    rounding starts, truncated, no background, no container. A
-					    line dies when its card lands (visibleQueuedSteers). */}
-					<QueuedSteersBody steers={queuedSteers} />
-					{/* The reading-thinking field (owner 2026-10-03): mounted while a
-					    teach-phase check waits — the same cue that collapses it. It
-					    claims dictated speech until the learner reveals the check
-					    (the dock reclaims then). Rides the check answer on submit. */}
-					{(pending || pluginQuestion) && requiresReveal && (
-						<ReadingThinkingField
-							inputRef={readingInputRef}
-							value={readingThinking}
-							revision={readingThinkingRevision}
-							onChange={onReadingThinking}
-							onEscape={dictationCancel}
-							onOpen={
-								!expanded
-									? () => {
-											void finishDictation().then(() => {
-												expandAndRevealRef.current();
-											}, () => {});
-										}
-									: undefined
-							}
-							claim={revealPending}
-							onSend={onSendReadingThinking}
-							sendDisabled={readingSendDisabled}
-							images={readingImages}
-						/>
-					)}
-					<div ref={shellRef} data-attachment-composer="" className="pointer-events-auto relative overflow-hidden rounded-2xl border bg-card shadow-lg">
+	// The answer box: in its slot in this dock, or out in the answer window.
+	const answerBox = (
+					<div ref={shellRef} data-attachment-composer="" data-answer-detached={detached ? "" : undefined}
+						className={detached ? "pointer-events-auto relative flex min-h-0 flex-1 flex-col overflow-y-auto rounded-2xl border bg-card shadow-lg" : "pointer-events-auto relative overflow-hidden rounded-2xl border bg-card shadow-lg"}
+						// In its own window the question area takes the window's free
+						// height (the answer form and the window strip keep about 12rem).
+						style={detached ? ({ "--dock-max-h": "calc(100dvh - 12rem)" } as React.CSSProperties) : undefined}>
 						{/* Detach / reattach (fork, 2026-12-29): top-right of the box.
 						    Offered only while a question or problem owns the open dock;
 						    in the answer window the reattach icon is always there. */}
-						{(detached || (portalable && ownsDock && expanded && !revealPending)) && (
+						{(detached || (portalable && ownsDock && expanded)) && (
 							<Hint label={detached ? "Put back in the main window" : "Open in a separate window"} side="left">
 								<button
 									type="button"
@@ -3510,13 +3497,61 @@ export function DockOverlay({
 							)}
 						</div>
 					</div>
+	);
+
+	const dockBlock = (
+			<div ref={blockRef} data-answer-detached={detached ? "" : undefined} className="relative bg-background pb-5">
+				<div ref={dockRef} data-dock-width={adaptedW ?? undefined} className={DOCK}
+					style={adaptedW ? { maxWidth: adaptedW } : undefined}>
+					<div ref={viewportRef} data-dock-viewport="" className="pointer-events-auto">
+					<div ref={bodyRef}>
+					{setupCta}
+					{reconciliation === "failed" && <div role="alert" className="mb-2 rounded-2xl border bg-card px-4 py-3 text-sm">Could not sync the saved session. <Button type="button" variant="ghost" onClick={onRetrySync}>Retry syncing</Button></div>}
+					{/* The queued-steer indicator (owner spec 2026-10-03): quiet
+					    one-liners above the shell - right-aligned to where its corner
+					    rounding starts, truncated, no background, no container. A
+					    line dies when its card lands (visibleQueuedSteers). */}
+					<QueuedSteersBody steers={queuedSteers} />
+					{/* The reading-thinking field (owner 2026-10-03): mounted while a
+					    teach-phase check waits — the same cue that collapses it. It
+					    claims dictated speech until the learner reveals the check
+					    (the dock reclaims then). Rides the check answer on submit. */}
+					{(pending || pluginQuestion) && requiresReveal && (
+						<ReadingThinkingField
+							inputRef={readingInputRef}
+							value={readingThinking}
+							revision={readingThinkingRevision}
+							onChange={onReadingThinking}
+							onEscape={dictationCancel}
+							onOpen={
+								!expanded
+									? () => {
+											void finishDictation().then(() => {
+												expandAndRevealRef.current();
+											}, () => {});
+										}
+									: undefined
+							}
+							claim={revealPending}
+							onSend={onSendReadingThinking}
+							sendDisabled={readingSendDisabled}
+							images={readingImages}
+						/>
+					)}
+					{/* The answer box's spot (owner, 2026-12-31): the box itself, or,
+					    while it is out in the answer window, nothing — the spot
+					    opens, outlined, only while that window is dragged over it. */}
+					{detached && dropHover && (
+						<div data-testid="answer-drop-spot" className="mb-2 rounded-2xl border-2 border-dashed border-primary bg-primary/5" style={{ height: dropSpotH }} />
+					)}
+					{portalable && dockHost ? <div ref={dockSlotRef} data-dock-slot="" /> : answerBox}
 					</div>
 					</div>
 					{/* The stats row: beneath the composer/question shell, not
 					    flush to the screen bottom — static height, outside the
 					    morphing shell so it never joins a height animation. */}
 					<StatsBar
-						portalHostRef={detached ? undefined : statsPortalHostRef}
+						portalHostRef={statsPortalHostRef}
 						turns={turns}
 						contextTokens={contextTokens}
 						cliContextWindow={cliContextWindow}
@@ -3536,7 +3571,7 @@ export function DockOverlay({
 					    overlay is none by default. The isAtBottom/scrollToBottom
 					    context still reaches it — DockOverlay is a Conversation
 					    child. */}
-					{!detached && <ConversationScrollButton className="pointer-events-auto bottom-full mb-2" />}
+					<ConversationScrollButton className="pointer-events-auto bottom-full mb-2" />
 				</div>
 				{/* The plan marginalia (owner, plan-placement round): the bare
 				    diagram in the band's right flank — boundaless, meet-fitted, part
@@ -3570,12 +3605,9 @@ export function DockOverlay({
 
 	return (
 		<div ref={overlayRef} className="pointer-events-none absolute inset-x-0 bottom-0" style={{ right: sbInset }}>
-			{!detached && <div className="h-24 bg-gradient-to-t from-background via-background/85 to-transparent" />}
-			{/* Drag-to-reattach target: outlined while the pointer is over it. */}
-			{detached && dropHover && (
-				<div data-testid="answer-drop-spot" className="mx-auto mb-5 rounded-2xl border-2 border-dashed border-primary bg-primary/5" style={{ height: Math.max(dropSpotH - 20, 40), maxWidth: dropSpotW }} />
-			)}
-			{portalable && dockHost ? <><div ref={dockSlotRef} data-dock-slot="" />{createPortal(dockBlock, dockHost)}</> : dockBlock}
+			<div className="h-24 bg-gradient-to-t from-background via-background/85 to-transparent" />
+			{dockBlock}
+			{portalable && dockHost && createPortal(answerBox, dockHost)}
 		</div>
 	);
 }

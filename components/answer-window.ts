@@ -3,17 +3,20 @@
 /**
  * DETACHED ANSWER WINDOW (fork, 2026-12-29). Desktop app only.
  *
- * The learner can move the whole answer dock (question, plugin editor,
- * "Your thinking"/"Your answer", Submit, and the dictation/model bar) into a
- * separate window, and bring it back by closing that window, by its reattach
- * icon, or by dragging the window onto the main window's old dock spot.
+ * The learner can move the answer box (question, plugin editor, "Your
+ * thinking"/"Your answer", Submit) into a separate window, and bring it back
+ * by closing that window, by its reattach icon, or by dragging the window onto
+ * the box's spot in the main window. "Thinking while reading" and the
+ * dictation/model bar always stay in the main window (owner, 2026-12-31).
  *
  * How: the main window opens a same-origin about:blank child
  * (window.open, allowed only for ANSWER_WINDOW_NAME by electron/answer-window.cjs)
- * and the dock's DOM host node moves into it. React keeps rendering the same
- * tree through a portal into that host, so nothing remounts: drafts, staged
- * images, dictation and focus state survive both ways. The window stays open
- * across questions and follows whichever session the main window shows.
+ * and the answer box's DOM host node moves into it. React keeps rendering the
+ * same tree through a portal into that host, so nothing remounts: drafts,
+ * staged images, dictation and focus state survive both ways. The window stays
+ * open across questions and follows whichever session the main window shows;
+ * between questions the chat box stays in the main window and the window
+ * waits for the next question.
  */
 
 import { getDetachedAnswerWindow, setDetachedAnswerWindow, subscribeDetachedAnswerWindow } from "./app-windows";
@@ -27,21 +30,35 @@ export function canDetachAnswer(): boolean {
 }
 
 // ── The mounted dock's host node ──────────────────────────────────────
-// One DockOverlay at a time owns the dock. Its host node sits in `slot` (in
-// the main window) or in the answer window's slot while detached.
+// One DockOverlay at a time owns the box. Its host node sits in `slot` (in
+// the main window) or in the answer window's slot while a question or
+// problem is out there.
 interface DockHost { host: HTMLElement; slot: HTMLElement }
 let dock: DockHost | null = null;
+/** A question or problem owns the box: only then does it leave the main window. */
+let answerOwned = false;
+/** The answer window's message for an empty slot. */
+let emptyMessage: HTMLElement | null = null;
+
+export const NO_SESSION_MESSAGE = "Open a session in LearnHarness to answer here.";
+export const WAITING_MESSAGE = "Waiting for the next question…";
 
 /** Move the host into `target`; in the answer window it fills the window. */
 function moveHost(host: HTMLElement, target: HTMLElement, detached: boolean): void {
-	host.style.cssText = detached ? "display:flex;flex-direction:column;flex:1 1 auto;min-height:0;" : "";
+	host.style.cssText = detached ? "display:flex;flex-direction:column;flex:1 1 auto;min-height:0;padding:0 0.75rem 0.75rem;" : "";
 	if (host.parentNode !== target) target.appendChild(host);
 }
 
+/** Whether the box shows in the answer window right now. */
+export function answerIsOut(): boolean {
+	return !!getDetachedAnswerWindow() && answerOwned && !!dock;
+}
+
 function place(): void {
-	if (!dock) return;
 	const open = getDetachedAnswerWindow();
-	moveHost(dock.host, open?.slot ?? dock.slot, !!open);
+	if (emptyMessage) emptyMessage.textContent = dock ? WAITING_MESSAGE : NO_SESSION_MESSAGE;
+	if (!dock) return;
+	moveHost(dock.host, open && answerOwned ? open.slot : dock.slot, !!open && answerOwned);
 }
 
 /** DockOverlay registers its host and main-window slot; returns the unregister. */
@@ -53,7 +70,15 @@ export function registerDockHost(host: HTMLElement, slot: HTMLElement): () => vo
 		if (dock !== mine) return;
 		dock = null;
 		host.remove();
+		place();
 	};
+}
+
+/** DockOverlay reports whether a question or problem owns the box. */
+export function setAnswerOwned(owned: boolean): void {
+	if (answerOwned === owned) return;
+	answerOwned = owned;
+	place();
 }
 
 // ── Drag-to-reattach hover ────────────────────────────────────────────
@@ -78,7 +103,7 @@ const COPIED_HEAD = "style, link[rel~='stylesheet']";
  * classes and zoom variables as the main document, kept in sync while open.
  * Returns the slot for the dock host and the cleanup.
  */
-export function prepareAnswerDocument(main: Document, child: Document): { slot: HTMLElement; dispose: () => void } {
+export function prepareAnswerDocument(main: Document, child: Document): { slot: HTMLElement; empty: HTMLElement; dispose: () => void } {
 	// Standards mode: about:blank starts in quirks mode, where percentage
 	// heights (e.g. a question's `size-full`) stretch to the whole scroll area
 	// and push the editor far below the question.
@@ -145,10 +170,11 @@ export function prepareAnswerDocument(main: Document, child: Document): { slot: 
 	const slot = main.createElement("div");
 	slot.dataset.answerWindowSlot = "";
 	slot.style.cssText = "display:flex;flex-direction:column;flex:1 1 auto;min-height:0;";
-	// Shown only while no session dock is mounted (e.g. on the home page).
+	// Shown only while the answer box is not here: between questions, or
+	// with no session open (e.g. the home page).
 	const empty = main.createElement("p");
 	empty.dataset.answerWindowEmpty = "";
-	empty.textContent = "Open a session in LearnHarness to answer here.";
+	empty.textContent = NO_SESSION_MESSAGE;
 	empty.className = "m-auto p-6 text-center text-sm text-muted-foreground";
 	// No native title bar (like the app window): a thin strip to drag the
 	// window by, as tall as the native minimize/maximize/close overlay.
@@ -175,6 +201,7 @@ export function prepareAnswerDocument(main: Document, child: Document): { slot: 
 
 	return {
 		slot,
+		empty,
 		dispose() {
 			headObserver.disconnect();
 			rootObserver.disconnect();
@@ -194,7 +221,7 @@ function focusDockField(): void {
 	field?.focus({ preventScroll: true });
 }
 
-/** Move the dock into the answer window (opening it if needed). */
+/** Move the answer box into the answer window (opening it if needed). */
 export function detachAnswer(): boolean {
 	const bridge = typeof window === "undefined" ? undefined : window.lh?.answerWindow;
 	if (!bridge) return false;
@@ -215,18 +242,21 @@ export function detachAnswer(): boolean {
 	teardown = () => {
 		for (const off of offs) off();
 		prepared.dispose();
+		if (emptyMessage === prepared.empty) emptyMessage = null;
 		try { win.removeEventListener("pagehide", onPageHide); } catch { /* closed */ }
 		setHovering(false);
 	};
 	// Move first, then announce: subscribers measure the dock where it now is.
-	if (dock) moveHost(dock.host, prepared.slot, true);
+	emptyMessage = prepared.empty;
+	if (dock && answerOwned) moveHost(dock.host, prepared.slot, true);
 	setDetachedAnswerWindow({ win, slot: prepared.slot });
+	place();
 	win.focus();
 	focusDockField();
 	return true;
 }
 
-/** Put the dock back in the main window and close the answer window. */
+/** Put the answer box back in the main window and close the answer window. */
 export function reattachAnswer(): void {
 	const open = getDetachedAnswerWindow();
 	if (!open) return;

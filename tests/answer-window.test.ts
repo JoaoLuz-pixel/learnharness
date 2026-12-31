@@ -84,7 +84,7 @@ describe("detach and reattach", () => {
 		const answer = await import(`../components/answer-window.ts${stamp}`) as typeof import("../components/answer-window.ts");
 		return { windows, answer };
 	}
-	function mountDock(answer: typeof import("../components/answer-window.ts")) {
+	function mountDock(answer: typeof import("../components/answer-window.ts"), owned = true) {
 		const doc = main.document;
 		const slot = doc.createElement("div");
 		doc.body.append(slot);
@@ -93,6 +93,7 @@ describe("detach and reattach", () => {
 		field.setAttribute("contenteditable", "true");
 		host.append(field);
 		const off = answer.registerDockHost(host as HTMLElement, slot as HTMLElement);
+		answer.setAnswerOwned(owned);
 		return { slot, host, field, off };
 	}
 
@@ -179,6 +180,35 @@ describe("detach and reattach", () => {
 		assert.ok(second.host.parentNode === detachedSlot, "the new session's dock appears in the open window");
 		answer.reattachAnswer();
 		assert.ok(second.host.parentNode === second.slot);
+	});
+
+	it("between questions the chat box stays in the main window and the window waits for the next question", async () => {
+		const { answer, windows } = await load();
+		const { slot, host } = mountDock(answer);
+		answer.detachAnswer();
+		const open = windows.getDetachedAnswerWindow()!;
+		const empty = () => open.slot.parentNode!.querySelector("[data-answer-window-empty]")!;
+		assert.ok(host.parentNode === open.slot);
+
+		answer.setAnswerOwned(false); // the question was answered: the chat box shows
+		assert.ok(host.parentNode === slot, "the chat box is back in the main window");
+		assert.ok(windows.getDetachedAnswerWindow() === open, "the answer window stays open");
+		assert.equal(empty().textContent, answer.WAITING_MESSAGE);
+
+		answer.setAnswerOwned(true); // the next question arrives
+		assert.ok(host.parentNode === open.slot, "the next answer box appears in the window");
+		answer.reattachAnswer();
+	});
+
+	it("with no session open the window says so", async () => {
+		const { answer, windows } = await load();
+		const dock = mountDock(answer);
+		answer.detachAnswer();
+		const open = windows.getDetachedAnswerWindow()!;
+		dock.off();
+		const empty = open.slot.parentNode!.querySelector("[data-answer-window-empty]")!;
+		assert.equal(empty.textContent, answer.NO_SESSION_MESSAGE);
+		answer.reattachAnswer();
 	});
 });
 

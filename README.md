@@ -28,7 +28,7 @@ On top of LearnHarness 0.9.0, including its community plugin catalog, but withou
 - **Device Sync:** shared learning progress across your devices, through your OneDrive, iCloud Drive, Dropbox or Google Drive folder, through one of your own computers ("Host sync on this device", reachable from any network with Tailscale), or through an SSH endpoint you control. One endpoint can hold several syncs: a device joins one or creates its own, and can change sync later. A sync can have a password that encrypts it, so only devices that know it can read or join it.
 - **Cheat sheets:** add any teacher answer (or a selected part) to the session's cheat sheet with one click, edit it in markdown, and export it as PDF, Word, Markdown or plain text.
 - **Community plugins from a file:** next to the catalog's Browse, install a plugin from its `.zip` (button or drag and drop); plugins installed this way or by hand update from their GitHub releases and can be uninstalled from their entry. Plugins can react to being uninstalled (`ctx.onUninstall`).
-- **Detachable answer box (desktop):** move the answer box, with its plugin editors, into its own window so it never scrolls away; close it or drag it back onto its old spot to reattach.
+- **Detachable answer box (desktop):** move the answer box, with its plugin editors, into its own window so it never scrolls away ("Thinking while reading" and the dictation/model bar stay in the main window); close it or drag it back onto its spot to reattach.
 - **Settings that survive restarts:** "Don't ask again", unsent drafts and keyboard shortcuts.
 - **Native Windows ARM64 build** for Windows on ARM PCs.
 
